@@ -1,0 +1,439 @@
+package plugin
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/23jdd/Hanmo/document"
+	"github.com/23jdd/Hanmo/style"
+	lua "github.com/yuin/gopher-lua"
+)
+
+func (r *Runtime) registerDocumentAPI() {
+	L := r.state
+	module := L.NewTable()
+	for _, kind := range []document.Kind{
+		document.KindDocument, document.KindBlock, document.KindParagraph,
+		document.KindText, document.KindSpan, document.KindImage,
+		document.KindHeading, document.KindLineBreak,
+		document.KindRow, document.KindColumn, document.KindPageBreak, document.KindShape,
+		document.KindTable, document.KindTableRow, document.KindTableCell, document.KindGrid,
+		document.KindCanvas, document.KindHeader, document.KindFooter,
+		document.KindIns, document.KindDel, document.KindEm, document.KindStrong, document.KindMark, document.KindSub, document.KindSup, document.KindCode,
+	} {
+		fn := L.NewFunction(elementConstructor(kind))
+		module.RawSetString(string(kind), fn)
+		L.SetGlobal(string(kind), fn)
+	}
+	for name, unit := range map[string]style.Unit{
+		"pt": style.Pt, "mm": style.Mm, "cm": style.Cm,
+		"inches": style.In, "px": style.Px,
+		"em": style.Em, "rem": style.Rem, "percent": style.Percent,
+	} {
+		u := unit
+		fn := L.NewFunction(func(L *lua.LState) int {
+			length := style.Length{Value: float64(L.CheckNumber(1)), Unit: u}
+			if err := length.Validate(); err != nil {
+				L.RaiseError("%s", err)
+			}
+			ud := L.NewUserData()
+			ud.Value = length
+			L.Push(ud)
+			return 1
+		})
+		module.RawSetString(name, fn)
+		L.SetGlobal(name, fn)
+	}
+	L.PreloadModule("hanmo", func(L *lua.LState) int {
+		L.Push(module)
+		return 1
+	})
+}
+
+func asNode(value lua.LValue) (document.Node, bool) {
+	ud, ok := value.(*lua.LUserData)
+	if !ok {
+		return nil, false
+	}
+	node, ok := ud.Value.(document.Node)
+	return node, ok
+}
+
+func pushNode(L *lua.LState, node document.Node) int {
+	ud := L.NewUserData()
+	ud.Value = node
+	L.Push(ud)
+	return 1
+}
+
+func elementConstructor(kind document.Kind) lua.LGFunction {
+	return func(L *lua.LState) int {
+		if kind == document.KindText && L.GetTop() == 1 {
+			if value, ok := L.Get(1).(lua.LString); ok {
+				return pushNode(L, &document.Text{Value: string(value)})
+			}
+		}
+		if document.IsSemanticInline(kind) && L.GetTop() == 1 {
+			if value, ok := L.Get(1).(lua.LString); ok {
+				return pushNode(L, &document.SemanticInline{Type: kind, Content: []document.Node{&document.Text{Value: string(value)}}})
+			}
+		}
+		if kind == document.KindLineBreak && L.GetTop() == 0 {
+			return pushNode(L, &document.LineBreak{})
+		}
+		if L.GetTop() != 1 {
+			L.RaiseError("%s expects one table argument", kind)
+		}
+		table := L.CheckTable(1)
+		node, err := parseElement(kind, table)
+		if err != nil {
+			L.RaiseError("%s: %s", kind, err)
+			return 0
+		}
+		return pushNode(L, node)
+	}
+}
+
+func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) {
+	var props style.Style
+	if value := table.RawGetString("style"); value != lua.LNil {
+		t, ok := value.(*lua.LTable)
+		if !ok {
+			return nil, fmt.Errorf("style must be a table")
+		}
+		var err error
+		t.ForEach(func(key, value lua.LValue) {
+			if err != nil {
+				return
+			}
+			name, ok := key.(lua.LString)
+			if !ok {
+				err = fmt.Errorf("style property names must be strings")
+				return
+			}
+			err = setStyle(&props, string(name), value)
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var page = document.A4()
+	var text, src, alt string
+	level := 1
+	columns := 2
+	shapeType := "rect"
+	var shapePath []document.PathSegment
+	var parseErr error
+	children := make(map[int]document.Node)
+	arrayLen := table.Len()
+	table.ForEach(func(key, value lua.LValue) {
+		if parseErr != nil {
+			return
+		}
+		switch k := key.(type) {
+		case lua.LNumber:
+			index := float64(k)
+			// The array cannot contain holes. Bound indices by the
+			// actual table length rather than allocating from arbitrary keys.
+			if index < 1 || index > float64(arrayLen) || math.Trunc(index) != index {
+				parseErr = fmt.Errorf("children must use consecutive positive integer indices")
+				return
+			}
+			n, ok := asNode(value)
+			if !ok {
+				parseErr = fmt.Errorf("child %d must be a document element", int(index))
+				return
+			}
+			children[int(index)] = n
+		case lua.LString:
+			name := string(k)
+			if name == "style" {
+				return
+			}
+			switch {
+			case kind == document.KindDocument && name == "page":
+				page, parseErr = parsePage(value)
+			case kind == document.KindText && name == "value":
+				text, parseErr = stringValue(value, name)
+			case kind == document.KindImage && name == "src":
+				src, parseErr = stringValue(value, name)
+			case kind == document.KindImage && name == "alt":
+				alt, parseErr = stringValue(value, name)
+			case kind == document.KindHeading && name == "level":
+				number, ok := value.(lua.LNumber)
+				if !ok || number < 1 || number > 6 || math.Trunc(float64(number)) != float64(number) {
+					parseErr = fmt.Errorf("level must be an integer between 1 and 6")
+				} else {
+					level = int(number)
+				}
+			case kind == document.KindGrid && name == "columns":
+				number, ok := value.(lua.LNumber)
+				if !ok || number < 1 || number > 100 || math.Trunc(float64(number)) != float64(number) {
+					parseErr = fmt.Errorf("columns must be an integer between 1 and 100")
+				} else {
+					columns = int(number)
+				}
+			case kind == document.KindShape && name == "type":
+				shapeType, parseErr = stringValue(value, name)
+			case kind == document.KindShape && name == "path":
+				shapePath, parseErr = parsePath(value)
+			default:
+				parseErr = setStyle(&props, name, value)
+			}
+		default:
+			parseErr = fmt.Errorf("invalid element property key")
+		}
+	})
+	if parseErr != nil {
+		return nil, parseErr
+	}
+	content := make([]document.Node, len(children))
+	for i := range content {
+		n, ok := children[i+1]
+		if !ok {
+			return nil, fmt.Errorf("missing child at index %d", i+1)
+		}
+		content[i] = n
+	}
+	base := document.Base{Properties: props}
+	if document.IsSemanticInline(kind) {
+		return &document.SemanticInline{Base: base, Type: kind, Content: content}, nil
+	}
+	switch kind {
+	case document.KindDocument:
+		return &document.Document{Base: base, Page: page, Content: content}, nil
+	case document.KindBlock:
+		return &document.Block{Base: base, Content: content}, nil
+	case document.KindParagraph:
+		return &document.Paragraph{Base: base, Content: content}, nil
+	case document.KindHeading:
+		return &document.Heading{Base: base, Level: level, Content: content}, nil
+	case document.KindSpan:
+		return &document.Span{Base: base, Content: content}, nil
+	case document.KindRow:
+		return &document.Row{Base: base, Content: content}, nil
+	case document.KindColumn:
+		return &document.Column{Base: base, Content: content}, nil
+	case document.KindTable:
+		return &document.Table{Base: base, Content: content}, nil
+	case document.KindTableRow:
+		return &document.TableRow{Base: base, Content: content}, nil
+	case document.KindTableCell:
+		return &document.TableCell{Base: base, Content: content}, nil
+	case document.KindGrid:
+		return &document.Grid{Base: base, Content: content, Columns: columns}, nil
+	case document.KindCanvas:
+		return &document.Canvas{Base: base, Content: content}, nil
+	case document.KindHeader:
+		return &document.Header{Base: base, Content: content}, nil
+	case document.KindFooter:
+		return &document.Footer{Base: base, Content: content}, nil
+	}
+	if len(content) > 0 {
+		return nil, fmt.Errorf("leaf elements cannot contain children")
+	}
+	switch kind {
+	case document.KindText:
+		return &document.Text{Base: base, Value: text}, nil
+	case document.KindImage:
+		return &document.Image{Base: base, Source: src, Alt: alt}, nil
+	case document.KindLineBreak:
+		return &document.LineBreak{Base: base}, nil
+	case document.KindPageBreak:
+		return &document.PageBreak{Base: base}, nil
+	case document.KindShape:
+		return &document.Shape{Base: base, Type: shapeType, Path: shapePath}, nil
+	default:
+		return nil, fmt.Errorf("unknown element %q", kind)
+	}
+}
+
+func parsePath(value lua.LValue) ([]document.PathSegment, error) {
+	t, ok := value.(*lua.LTable)
+	if !ok {
+		return nil, fmt.Errorf("path must be an array of commands")
+	}
+	var result []document.PathSegment
+	for i := 1; i <= t.Len(); i++ {
+		row, ok := t.RawGetInt(i).(*lua.LTable)
+		if !ok {
+			return nil, fmt.Errorf("path command %d must be a table", i)
+		}
+		op, err := stringValue(row.RawGetInt(1), "path operation")
+		if err != nil {
+			return nil, err
+		}
+		segment := document.PathSegment{Op: strings.ToUpper(op)}
+		for j := 2; j <= row.Len(); j++ {
+			v, err := lengthValue(row.RawGetInt(j))
+			if err != nil {
+				return nil, err
+			}
+			p, err := v.ToPoints()
+			if err != nil {
+				return nil, err
+			}
+			segment.Args = append(segment.Args, p)
+		}
+		result = append(result, segment)
+	}
+	return result, nil
+}
+
+func stringValue(value lua.LValue, name string) (string, error) {
+	s, ok := value.(lua.LString)
+	if !ok {
+		return "", fmt.Errorf("%s must be a string", name)
+	}
+	return string(s), nil
+}
+
+func lengthValue(value lua.LValue) (style.Length, error) {
+	var length style.Length
+	switch v := value.(type) {
+	case lua.LNumber:
+		length = style.Points(float64(v))
+	case lua.LString:
+		return style.ParseLength(string(v))
+	case *lua.LUserData:
+		var ok bool
+		length, ok = v.Value.(style.Length)
+		if !ok {
+			return style.Length{}, fmt.Errorf("expected a length")
+		}
+	default:
+		return style.Length{}, fmt.Errorf("expected a length")
+	}
+	if err := length.Validate(); err != nil {
+		return style.Length{}, err
+	}
+	return length, nil
+}
+
+func insetsValue(value lua.LValue) (style.Insets, error) {
+	t, ok := value.(*lua.LTable)
+	if !ok {
+		length, err := lengthValue(value)
+		return style.UniformInsets(length), err
+	}
+	var insets style.Insets
+	var err error
+	t.ForEach(func(key, value lua.LValue) {
+		if err != nil {
+			return
+		}
+		var target *style.Length
+		switch key {
+		case lua.LString("top"):
+			target = &insets.Top
+		case lua.LString("right"):
+			target = &insets.Right
+		case lua.LString("bottom"):
+			target = &insets.Bottom
+		case lua.LString("left"):
+			target = &insets.Left
+		default:
+			err = fmt.Errorf("unknown inset property %s", key)
+			return
+		}
+		*target, err = lengthValue(value)
+	})
+	return insets, err
+}
+
+func setStyle(s *style.Style, name string, value lua.LValue) error {
+	var err error
+	switch name {
+	case "font_family":
+		s.FontFamily, err = stringValue(value, name)
+	case "font_size":
+		s.FontSize, err = lengthValue(value)
+	case "font_weight":
+		if v, ok := value.(lua.LNumber); ok {
+			n, e := intValue(v, name)
+			if e != nil {
+				return e
+			}
+			s.FontWeight = fmt.Sprint(*n)
+		} else {
+			s.FontWeight, err = stringValue(value, name)
+		}
+	case "font_style":
+		s.FontStyle, err = stringValue(value, name)
+	case "color":
+		s.Color, err = stringValue(value, name)
+	case "background":
+		s.Background, err = stringValue(value, name)
+	case "text_align":
+		s.TextAlign, err = stringValue(value, name)
+	case "width":
+		s.Width, err = lengthValue(value)
+	case "height":
+		s.Height, err = lengthValue(value)
+	case "margin":
+		s.Margin, err = insetsValue(value)
+	case "padding":
+		s.Padding, err = insetsValue(value)
+	case "gap":
+		s.Gap, err = lengthValue(value)
+	case "line_height":
+		s.LineHeight, err = lengthValue(value)
+	case "border_width":
+		s.BorderWidth, err = lengthValue(value)
+	case "border_color":
+		s.BorderColor, err = stringValue(value, name)
+	case "left":
+		s.Left, err = lengthValue(value)
+	case "top":
+		s.Top, err = lengthValue(value)
+	default:
+		return setTextStyle(s, name, value)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
+}
+
+func parsePage(value lua.LValue) (document.PageConfig, error) {
+	table, ok := value.(*lua.LTable)
+	if !ok {
+		return document.PageConfig{}, fmt.Errorf("page must be a table")
+	}
+	page := document.A4()
+	switch size := table.RawGetString("size"); size {
+	case lua.LNil:
+	default:
+		s, err := stringValue(size, "size")
+		if err != nil {
+			return page, err
+		}
+		switch strings.ToLower(s) {
+		case "a4":
+		case "letter":
+			page = document.Letter()
+		default:
+			return page, fmt.Errorf("unknown page size %q", s)
+		}
+	}
+	var err error
+	table.ForEach(func(key, value lua.LValue) {
+		if err != nil {
+			return
+		}
+		switch key {
+		case lua.LString("size"):
+		case lua.LString("width"):
+			page.Width, err = lengthValue(value)
+		case lua.LString("height"):
+			page.Height, err = lengthValue(value)
+		case lua.LString("margin"):
+			page.Margin, err = insetsValue(value)
+		default:
+			err = fmt.Errorf("unknown page property %s", key)
+		}
+	})
+	return page, err
+}

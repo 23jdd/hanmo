@@ -1,0 +1,143 @@
+package document
+
+import (
+	"fmt"
+	"math"
+	"reflect"
+	"strings"
+)
+
+// Validate checks semantic structure without measuring or painting anything.
+// A node may be reused, but cycles in its ancestor chain are forbidden.
+func Validate(root *Document) error {
+	if root == nil {
+		return fmt.Errorf("Document: nil root")
+	}
+	return validate(root, "Document", make(map[uintptr]bool))
+}
+
+func validate(node Node, path string, ancestors map[uintptr]bool) error {
+	if node == nil {
+		return fmt.Errorf("%s: nil node", path)
+	}
+	value := reflect.ValueOf(node)
+	if value.Kind() == reflect.Pointer {
+		if value.IsNil() {
+			return fmt.Errorf("%s: nil node", path)
+		}
+		id := value.Pointer()
+		if ancestors[id] {
+			return fmt.Errorf("%s: cycle in document tree", path)
+		}
+		ancestors[id] = true
+		defer delete(ancestors, id)
+	}
+
+	switch n := node.(type) {
+	case *Document:
+		if n.Page.Width.IsSet() || n.Page.Height.IsSet() {
+			w, e1 := n.Page.Width.ToPoints()
+			h, e2 := n.Page.Height.ToPoints()
+			if e1 != nil || e2 != nil || w <= 0 || h <= 0 {
+				return fmt.Errorf("%s: page dimensions must be positive absolute lengths", path)
+			}
+		}
+	case *Heading:
+		if n.Level < 1 || n.Level > 6 {
+			return fmt.Errorf("%s: heading level must be between 1 and 6", path)
+		}
+	case *Image:
+		if strings.TrimSpace(n.Source) == "" {
+			return fmt.Errorf("%s: image source is required", path)
+		}
+	case *Shape:
+		if n.Type != "" && n.Type != "rect" && n.Type != "ellipse" && n.Type != "line" && n.Type != "path" {
+			return fmt.Errorf("%s: unsupported shape %q", path, n.Type)
+		}
+		if n.Type == "path" {
+			if len(n.Path) == 0 || n.Path[0].Op != "M" {
+				return fmt.Errorf("%s: path must begin with M", path)
+			}
+			counts := map[string]int{"M": 2, "L": 2, "Q": 4, "C": 6, "Z": 0}
+			for _, seg := range n.Path {
+				count, ok := counts[seg.Op]
+				if !ok || len(seg.Args) != count {
+					return fmt.Errorf("%s: invalid path command %q", path, seg.Op)
+				}
+				for _, v := range seg.Args {
+					if math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) > 1e6 {
+						return fmt.Errorf("%s: invalid path coordinate", path)
+					}
+				}
+			}
+		}
+	case *Grid:
+		if n.Columns < 1 || n.Columns > 100 {
+			return fmt.Errorf("%s: grid columns must be 1..100", path)
+		}
+	case *Table:
+		if len(n.Content) == 0 {
+			return fmt.Errorf("%s: table needs at least one row", path)
+		}
+	case *TableRow:
+		if len(n.Content) == 0 {
+			return fmt.Errorf("%s: table row needs at least one cell", path)
+		}
+	}
+
+	regions := map[Kind]bool{}
+	for i, child := range node.Children() {
+		childPath := fmt.Sprintf("%s.children[%d]", path, i)
+		if child == nil || (reflect.ValueOf(child).Kind() == reflect.Pointer && reflect.ValueOf(child).IsNil()) {
+			return fmt.Errorf("%s: nil node", childPath)
+		}
+		if !allows(node.Kind(), child.Kind()) {
+			return fmt.Errorf("%s: %s cannot contain %s", childPath, node.Kind(), child.Kind())
+		}
+		if child.Kind() == KindHeader || child.Kind() == KindFooter {
+			if regions[child.Kind()] {
+				return fmt.Errorf("%s: duplicate %s", childPath, child.Kind())
+			}
+			regions[child.Kind()] = true
+		}
+		if err := validate(child, childPath, ancestors); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func allows(parent, child Kind) bool {
+	switch parent {
+	case KindDocument:
+		if child == KindHeader || child == KindFooter {
+			return true
+		}
+		fallthrough
+	case KindBlock, KindColumn:
+		if child == KindPageBreak {
+			return true
+		}
+		fallthrough
+	case KindRow, KindGrid, KindTableCell, KindHeader, KindFooter:
+		switch child {
+		case KindBlock, KindParagraph, KindHeading, KindImage, KindRow, KindColumn, KindShape, KindTable, KindGrid, KindCanvas:
+			return true
+		}
+	case KindTable:
+		return child == KindTableRow
+	case KindTableRow:
+		return child == KindTableCell
+	case KindCanvas:
+		return child == KindShape || child == KindImage
+	case KindParagraph, KindHeading, KindSpan, KindIns, KindDel, KindEm, KindStrong, KindMark, KindSub, KindSup, KindCode:
+		if IsSemanticInline(child) {
+			return true
+		}
+		switch child {
+		case KindText, KindSpan, KindImage, KindLineBreak:
+			return true
+		}
+	}
+	return false
+}

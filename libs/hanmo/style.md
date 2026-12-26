@@ -1,0 +1,127 @@
+# Hanmo Style
+
+## 通用样式属性
+
+| 属性 | 类型 / 示例 | 说明 |
+| --- | --- | --- |
+| font_family | "Microsoft YaHei, sans-serif" | 字体候选列表 |
+| font_size | pt(12) | 字号 |
+| font_weight | "normal", "bold", "600" | 字重 |
+| font_style | "normal", "italic", "oblique" | 字体样式 |
+| color | "#2563eb" | 文字或图形颜色 |
+| background | "#f1f5f9" | 背景颜色 |
+| text_align | "left", "center", "right" | 文字对齐 |
+| width | mm(80) | 包含内边距和边框的宽度 |
+| height | mm(20) | 最小高度 |
+| margin | mm(5) | 外边距 |
+| padding | pt(8) | 内边距 |
+| gap | pt(6) | 子元素间距 |
+| line_height | pt(18) | 最小行高 |
+| border_width | pt(1) | 边框宽度 |
+| border_color | "#94a3b8" | 边框颜色 |
+| left | pt(10) | Canvas 中的水平偏移 |
+| top | pt(10) | Canvas 中的垂直偏移 |
+
+字体相关属性、文字颜色、对齐和行高继承自父元素。
+样式可以直接写在元素属性中，也可以放进 `style = { ... }`；
+同名的直接属性优先于 style 表中的属性。
+
+## Extended typography
+
+All style properties can be placed directly on a node or in its
+`style = { ... }` table. Lengths accept numbers (points), unit strings
+(`"1.2em"`, `"50%"`) or unit helpers.
+
+### Fonts
+
+| Property | Values / examples |
+| --- | --- |
+| font_stretch | `"condensed"`, `"normal"`, `"expanded"`, `"125%"`, 125; selects available font face |
+| font_variant | `"normal"`, `"small-caps"`, `"all-small-caps"` |
+| font_kerning | `"auto"`, `"normal"`, `"none"`, true, false |
+| font_features | `{ kern = true, liga = 0, smcp = 1 }` |
+| font_variations | `{ wght = 650, wdth = 85 }` |
+
+OpenType feature and variation tags must contain four ASCII characters;
+their effects depend on the selected font.
+
+### Decoration and effects
+
+| Property | Values / examples |
+| --- | --- |
+| text_decoration | `"none"`, `"underline"`, `"overline"`, `"line-through"`, `"highlight"`, or a list of these |
+| decoration_style | `"solid"`, `"double"`, `"dotted"`, `"dashed"`, `"wavy"` |
+| decoration_color | `"#ef4444"` |
+| decoration_thickness | `pt(1)` |
+| decoration_offset | `pt(2)` (additional offset) |
+| text_shadow | `{ x=pt(1), y=pt(2), blur=pt(2), color="#00000055" }` |
+| text_stroke | `{ width=pt(0.5), color="#334155" }` |
+| text_fill | `"#2563eb"` or `{ from="#2563eb", to="#9333ea", direction="horizontal" }` |
+| opacity | Number from 0 to 1 |
+
+Gradient direction may be horizontal or vertical. Both stops must have
+the same alpha; opacity multiplies the stop alpha. Shadow blur uses a
+vector approximation shared by the three backends.
+
+### Spacing and layout
+
+| Property | Values / examples |
+| --- | --- |
+| letter_spacing | `pt(1)` |
+| word_spacing | `pt(3)` |
+| line_height | `em(1.5)` |
+| text_indent | `em(2)` (first line only) |
+| paragraph_spacing | `pt(8)` (additional bottom spacing) |
+| baseline_shift | `pt(3)` (positive is raised, negative lowered) |
+| tab_size | Integer 1–64; expanded at character-column tab stops |
+| text_align | `"left"`, `"right"`, `"center"`, `"start"`, `"end"`, `"justify"` |
+| vertical_align | `"baseline"`, `"top"`, `"middle"`, `"bottom"` |
+| direction | `"ltr"`, `"rtl"` |
+| writing_mode | `"horizontal-tb"`, `"vertical-rl"`, `"vertical-lr"` |
+| white_space | `"normal"`, `"nowrap"`, `"pre"`, `"pre-wrap"` (default), `"pre-line"` |
+| word_break | `"normal"`, `"break-all"`, `"keep-all"` |
+| hyphenation | `"none"`, `"manual"` (soft hyphens), `"auto"` (heuristic for Latin words) |
+| overflow_wrap | `"normal"`, `"break-word"` (default), `"anywhere"` |
+| text_overflow | `"clip"`, `"ellipsis"` |
+| max_lines | Integer; 0 means unlimited |
+| text_transform | `"none"`, `"uppercase"`, `"lowercase"`, `"capitalize"` |
+
+Paragraph-level properties control the paragraph; font and decoration
+properties can vary between inline spans. Clipping happens at glyph-cluster
+boundaries. Vertical paragraphs are indivisible blocks; use an explicit
+height to set the column length.
+
+### Relative units
+
+- `em(n)`: current font size times n, or parent font size for font_size.
+- `rem(n)`: document root font size times n.
+- `percent(n)`: percentage of the containing width for width, padding,
+  margin, and indent; height/top use available page body height. For
+  font_size it uses the inherited font size; other text lengths use the
+  computed font size.
+
+### Example
+
+```lua
+return Document {
+    font_size = pt(12),
+    Paragraph {
+        text_align = "justify", text_indent = em(2),
+        line_height = em(1.5), letter_spacing = pt(0.2),
+        Ins("inserted"), Text(" "), Del("removed"), Text(" "),
+        Em("emphasis"), Text(" "), Strong("important"), Text(" "),
+        Mark("highlight"), Text(" H"), Sub("2"), Text("O / x"), Sup("2"),
+        Text(" "), Code("main()")
+    },
+    Paragraph {
+        Text {
+            value = "Gradient",
+            font_size = rem(2),
+            text_fill = { from = "#2563eb", to = "#9333ea" },
+            text_decoration = {"underline", "overline"},
+            decoration_style = "wavy",
+            text_shadow = { x = 1, y = 2, blur = 2 }
+        }
+    }
+}
+```

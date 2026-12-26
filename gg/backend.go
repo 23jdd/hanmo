@@ -1,0 +1,82 @@
+// Package gg implements the raster backend using fogleman/gg.
+package gg
+
+import (
+	"fmt"
+	"github.com/23jdd/Hanmo/paint"
+	raster "github.com/fogleman/gg"
+	"image"
+	"image/color"
+	"image/png"
+	"io"
+	"math"
+)
+
+func Render(page paint.Page, dpi float64) (image.Image, error) {
+	if dpi <= 0 || math.IsNaN(dpi) || math.IsInf(dpi, 0) {
+		return nil, fmt.Errorf("invalid DPI")
+	}
+	scale := dpi / 72
+	w, h := math.Ceil(page.Width*scale), math.Ceil(page.Height*scale)
+	if w <= 0 || h <= 0 || w*h > 100_000_000 {
+		return nil, fmt.Errorf("raster page dimensions exceed limit")
+	}
+	dc := raster.NewContext(int(w), int(h))
+	dc.SetColor(color.White)
+	dc.Clear()
+	dc.Scale(scale, scale)
+	dc.SetFillRuleWinding()
+	for _, c := range page.Commands {
+		if c.Kind == paint.ImageCommand {
+			size := c.Image.Bounds().Size()
+			if size.X <= 0 || size.Y <= 0 {
+				continue
+			}
+			dc.Push()
+			dc.Translate(c.Rect.X, c.Rect.Y)
+			dc.Scale(c.Rect.W/float64(size.X), c.Rect.H/float64(size.Y))
+			dc.DrawImage(c.Image, 0, 0)
+			dc.Pop()
+			continue
+		}
+		dc.ClearPath()
+		for _, s := range c.Path.Segments {
+			a, b, d := s.Points[0], s.Points[1], s.Points[2]
+			switch s.Op {
+			case paint.MoveTo:
+				dc.MoveTo(a.X, a.Y)
+			case paint.LineTo:
+				dc.LineTo(a.X, a.Y)
+			case paint.QuadTo:
+				dc.QuadraticTo(a.X, a.Y, b.X, b.Y)
+			case paint.CubicTo:
+				dc.CubicTo(a.X, a.Y, b.X, b.Y, d.X, d.Y)
+			case paint.Close:
+				dc.ClosePath()
+			}
+		}
+		if g := c.Brush.Gradient; g != nil {
+			gradient := raster.NewLinearGradient(g.Start.X*scale, g.Start.Y*scale, g.End.X*scale, g.End.Y*scale)
+			gradient.AddColorStop(0, g.From)
+			gradient.AddColorStop(1, g.To)
+			dc.SetFillStyle(gradient)
+			dc.FillPreserve()
+		} else if c.Brush.Fill.A > 0 {
+			dc.SetColor(c.Brush.Fill)
+			dc.FillPreserve()
+		}
+		if c.Brush.Stroke.A > 0 && c.Brush.StrokeWidth > 0 {
+			dc.SetColor(c.Brush.Stroke)
+			dc.SetLineWidth(c.Brush.StrokeWidth * scale)
+			dc.Stroke()
+		}
+	}
+	return dc.Image(), nil
+}
+func Write(w io.Writer, page paint.Page, dpi float64) error {
+	img, err := Render(page, dpi)
+	if err != nil {
+		return err
+	}
+	return png.Encode(w, img)
+}

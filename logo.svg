@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Hanmo</title>
+  <desc id="desc">An ink-dark folded sheet with a brush-cut H monogram and a jade corner.</desc>
+  <path fill="#172F34" d="M64 24H151L213 86V210C213 222 203 232 191 232H65C53 232 43 222 43 210V45C43 33 52 24 64 24Z"/>
+  <path fill="#67C7AF" d="M151 24L213 86H170C159.5 86 151 77.5 151 67Z"/>
+  <path fill="#F9F7F0" d="M78 103L102 95V133H154V103L178 95V181L154 189V151H102V181L78 189Z"/>
+</svg>
