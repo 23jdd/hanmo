@@ -59,6 +59,7 @@ return {
     Sup = inline.Sup,
     Code = inline.Code,
     Block = layout.Block,
+    Divider = layout.Divider,
     Row = layout.Row,
     Column = layout.Column,
     Grid = layout.Grid,

@@ -55,6 +55,12 @@ func validate(node Node, path string, ancestors map[uintptr]bool) error {
 		if strings.TrimSpace(n.Source) == "" {
 			return fmt.Errorf("%s: image source is required", path)
 		}
+	case *Divider:
+		if n.Thickness.IsSet() {
+			if n.Thickness.Unit == style.Fr || n.Thickness.Value <= 0 || n.Thickness.Validate() != nil {
+				return fmt.Errorf("%s: Divider thickness must be a positive, non-fractional length", path)
+			}
+		}
 	case *Shape:
 		if n.Type != "" && n.Type != "rect" && n.Type != "ellipse" && n.Type != "line" && n.Type != "path" {
 			return fmt.Errorf("%s: unsupported shape %q", path, n.Type)
@@ -133,7 +139,7 @@ func allows(parent, child Kind) bool {
 		fallthrough
 	case KindRow, KindGrid, KindTableCell, KindHeader, KindFooter:
 		switch child {
-		case KindBlock, KindParagraph, KindHeading, KindImage, KindRow, KindColumn, KindShape, KindTable, KindGrid, KindCanvas:
+		case KindBlock, KindParagraph, KindHeading, KindImage, KindRow, KindColumn, KindShape, KindDivider, KindTable, KindGrid, KindCanvas:
 			return true
 		}
 	case KindTable:
@@ -141,7 +147,7 @@ func allows(parent, child Kind) bool {
 	case KindTableRow:
 		return child == KindTableCell
 	case KindCanvas:
-		return child == KindShape || child == KindImage
+		return child == KindShape || child == KindImage || child == KindDivider
 	case KindParagraph, KindHeading, KindSpan, KindIns, KindDel, KindEm, KindStrong, KindMark, KindSub, KindSup, KindCode:
 		if IsSemanticInline(child) {
 			return true

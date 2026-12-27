@@ -258,6 +258,18 @@ func (e *Engine) measure(n *document.Styled, available float64) ([]band, error) 
 			sh = math.Max(0, s.Height-s.Padding.Vertical()-2*s.BorderWidth)
 		}
 		bs = []band{{height: sh, boxes: []Box{{Kind: Shape, Rect: Rect{W: sw, H: sh}, Style: s, Shape: v.Type, Path: v.Path}}}}
+	case *document.Divider:
+		// Use a filled rectangle rather than a zero-height stroke. This keeps
+		// the rule inside its layout bounds on every vector/raster backend.
+		thickness := 1.0
+		if v.Thickness.IsSet() {
+			thickness, err = v.Thickness.ResolveWith(s.FontSize, s.RootFontSize, inner)
+			if err != nil || thickness <= 0 || thickness > 1e6 {
+				return nil, fmt.Errorf("invalid Divider thickness")
+			}
+		}
+		h := math.Max(thickness, innerHeight(s))
+		bs = []band{{height: h, boxes: []Box{{Kind: Shape, Rect: Rect{Y: (h - thickness) / 2, W: inner, H: thickness}, Style: s, Shape: "rect"}}}}
 	case *document.Row:
 		var b band
 		b, err = e.flexRow(n.Children, inner, s)

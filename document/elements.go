@@ -1,10 +1,13 @@
 package document
 
+import "github.com/23jdd/Hanmo/style"
+
 const (
 	KindRow       Kind = "Row"
 	KindColumn    Kind = "Column"
 	KindPageBreak Kind = "PageBreak"
 	KindShape     Kind = "Shape"
+	KindDivider   Kind = "Divider"
 	KindTable     Kind = "Table"
 	KindTableRow  Kind = "TableRow"
 	KindTableCell Kind = "TableCell"
@@ -50,6 +53,14 @@ type PathSegment struct {
 }
 
 func (*Shape) Kind() Kind { return KindShape }
+
+// Divider is a horizontal rule in block flow. An unset thickness is 1pt.
+type Divider struct {
+	Base
+	Thickness style.Length
+}
+
+func (*Divider) Kind() Kind { return KindDivider }
 
 type Table struct {
 	Base

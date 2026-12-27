@@ -106,8 +106,36 @@ function Grid(options)
     return unavailable()
 end
 
+--- # Divider
+---
+--- 水平分隔线，默认填满可用宽度，线宽为 1pt，颜色继承 color。
+---
+--- **Options**
+---
+--- - `width`：分隔线的整体宽度，默认填满可用宽度。
+--- - `thickness`：实际线宽，必须为正长度（百分比相对于内部宽度）。
+--- - `color`：线条颜色。
+--- - `height`：最小占用高度；线条在内部区域垂直居中。
+--- - `margin`、`padding`：外边距和内边距。
+---
+--- **Returns:** Divider node。
+---
+--- ## Example
+---
+--- ```lua
+--- Divider {
+---     width = percent(100),
+---     thickness = pt(1.5),
+---     color = "#94a3b8",
+---     margin = { top = pt(8), bottom = pt(8) }
+--- }
+--- ```
+function Divider(options)
+    return unavailable()
+end
 return {
     Block = Block,
+    Divider = Divider,
     Row = Row,
     Column = Column,
     Grid = Grid,

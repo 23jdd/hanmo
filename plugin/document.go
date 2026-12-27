@@ -17,7 +17,7 @@ func (r *Runtime) registerDocumentAPI() {
 		document.KindDocument, document.KindBlock, document.KindParagraph,
 		document.KindText, document.KindSpan, document.KindImage,
 		document.KindHeading, document.KindLineBreak,
-		document.KindRow, document.KindColumn, document.KindPageBreak, document.KindShape,
+		document.KindRow, document.KindColumn, document.KindPageBreak, document.KindShape, document.KindDivider,
 		document.KindTable, document.KindTableRow, document.KindTableCell, document.KindGrid,
 		document.KindCanvas, document.KindHeader, document.KindFooter,
 		document.KindIns, document.KindDel, document.KindEm, document.KindStrong, document.KindMark, document.KindSub, document.KindSup, document.KindCode,
@@ -82,6 +82,9 @@ func elementConstructor(kind document.Kind) lua.LGFunction {
 		if kind == document.KindLineBreak && L.GetTop() == 0 {
 			return pushNode(L, &document.LineBreak{})
 		}
+		if kind == document.KindDivider && L.GetTop() == 0 {
+			return pushNode(L, &document.Divider{})
+		}
 		if L.GetTop() != 1 {
 			L.RaiseError("%s expects one table argument", kind)
 		}
@@ -126,6 +129,7 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	rowSpan, colSpan := 1, 1
 	shapeType := "rect"
 	var shapePath []document.PathSegment
+	var thickness style.Length
 	var parseErr error
 	children := make(map[int]document.Node)
 	arrayLen := table.Len()
@@ -189,6 +193,8 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 				shapeType, parseErr = stringValue(value, name)
 			case kind == document.KindShape && name == "path":
 				shapePath, parseErr = parsePath(value)
+			case kind == document.KindDivider && name == "thickness":
+				thickness, parseErr = lengthValue(value)
 			default:
 				parseErr = setStyle(&props, name, value)
 			}
@@ -253,6 +259,8 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 		return &document.LineBreak{Base: base}, nil
 	case document.KindPageBreak:
 		return &document.PageBreak{Base: base}, nil
+	case document.KindDivider:
+		return &document.Divider{Base: base, Thickness: thickness}, nil
 	case document.KindShape:
 		return &document.Shape{Base: base, Type: shapeType, Path: shapePath}, nil
 	default:
