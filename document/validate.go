@@ -5,6 +5,8 @@ import (
 	"math"
 	"reflect"
 	"strings"
+
+	"github.com/23jdd/Hanmo/style"
 )
 
 // Validate checks semantic structure without measuring or painting anything.
@@ -35,6 +37,9 @@ func validate(node Node, path string, ancestors map[uintptr]bool) error {
 
 	switch n := node.(type) {
 	case *Document:
+		if n.Style().Width.Unit == style.Fr || n.Style().Height.Unit == style.Fr {
+			return fmt.Errorf("%s: fr requires a Row or Column parent", path)
+		}
 		if n.Page.Width.IsSet() || n.Page.Height.IsSet() {
 			w, e1 := n.Page.Width.ToPoints()
 			h, e2 := n.Page.Height.ToPoints()
@@ -79,10 +84,6 @@ func validate(node Node, path string, ancestors map[uintptr]bool) error {
 		if len(n.Content) == 0 {
 			return fmt.Errorf("%s: table needs at least one row", path)
 		}
-	case *TableRow:
-		if len(n.Content) == 0 {
-			return fmt.Errorf("%s: table row needs at least one cell", path)
-		}
 	}
 
 	regions := map[Kind]bool{}
@@ -94,6 +95,12 @@ func validate(node Node, path string, ancestors map[uintptr]bool) error {
 		if !allows(node.Kind(), child.Kind()) {
 			return fmt.Errorf("%s: %s cannot contain %s", childPath, node.Kind(), child.Kind())
 		}
+		if child.Style().Width.Unit == style.Fr && node.Kind() != KindRow {
+			return fmt.Errorf("%s: width fr requires a Row parent", childPath)
+		}
+		if child.Style().Height.Unit == style.Fr && (node.Kind() != KindColumn || child.Kind() == KindPageBreak) {
+			return fmt.Errorf("%s: height fr requires a Column parent and a layout box", childPath)
+		}
 		if child.Kind() == KindHeader || child.Kind() == KindFooter {
 			if regions[child.Kind()] {
 				return fmt.Errorf("%s: duplicate %s", childPath, child.Kind())
@@ -102,6 +109,11 @@ func validate(node Node, path string, ancestors map[uintptr]bool) error {
 		}
 		if err := validate(child, childPath, ancestors); err != nil {
 			return err
+		}
+	}
+	if table, ok := node.(*Table); ok {
+		if _, err := PlaceTable(table); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
 		}
 	}
 	return nil

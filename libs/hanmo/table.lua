@@ -9,8 +9,9 @@ end
 
 --- # Table
 ---
---- 表格容器。只接受 TableRow 作为子元素，所有行共享等宽列，
---- 表格可按行跨页。当前不支持合并单元格。
+--- 表格容器，只接受 TableRow。逻辑列数由所有行的单元格占位共同确定，
+--- 默认等宽列；`gap` 设置行间距和列间距。
+--- 支持 colspan、rowspan，跨行连接的行作为整体分页。
 ---
 --- **Returns:** Table node。
 ---
@@ -19,12 +20,11 @@ end
 --- ```lua
 --- Table {
 ---     TableRow {
----         TableCell { Paragraph { Text("名称") } },
----         TableCell { Paragraph { Text("数值") } }
+---         TableCell { colspan = 2, Paragraph { Text("Title") } }
 ---     },
 ---     TableRow {
----         TableCell { Paragraph { Text("Hanmo") } },
----         TableCell { Paragraph { Text("1") } }
+---         TableCell { Paragraph { Text("A") } },
+---         TableCell { Paragraph { Text("B") } }
 ---     }
 --- }
 --- ```
@@ -34,7 +34,9 @@ end
 
 --- # TableRow
 ---
---- 表格的一行，只接受 TableCell 子元素。必须包含至少一个单元格。
+--- 表格的一行，只接受 TableCell。自动跳过前面 rowspan 已占用的列。
+--- 若本行存在前面跨行单元格，可以使用空的 TableRow {}。
+--- height 可指定最小行高。
 ---
 --- **Returns:** TableRow node。
 ---
@@ -43,8 +45,11 @@ end
 --- ```lua
 --- Table {
 ---     TableRow {
----         TableCell { Paragraph { Text("A") } },
+---         TableCell { rowspan = 2, Paragraph { Text("A") } },
 ---         TableCell { Paragraph { Text("B") } }
+---     },
+---     TableRow {
+---         TableCell { Paragraph { Text("C") } }
 ---     }
 --- }
 --- ```
@@ -54,18 +59,35 @@ end
 
 --- # TableCell
 ---
---- 表格单元格，内部使用块级布局。默认具有 4pt 内边距和 0.5pt
---- 边框，同一表格行内的单元格根据最高单元格调整高度。
+--- 单元格内部使用块级布局，默认为 4pt 内边距、0.5pt 边框。
+--- 单元格会拉伸到所属行或跨行区域的高度。
+---
+--- **Options**
+---
+--- - `rowspan`：跨越的行数，默认 1，不得超出表格总行数。
+--- - `colspan`：跨越的列数，默认 1。
+--- - 两者均为 1 到 10000 的整数，可同时使用。占位自动计算。
+--- - 合并单元格覆盖所跨行列及其中的 gap，且边框仅绘制在外边缘。
+--- - 跨行区域必须在同一页内放下，否则报告分页错误。
 ---
 --- **Returns:** TableCell node。
 ---
 --- ## Example
 ---
 --- ```lua
---- TableCell {
----     background = "#eaf0fb",
----     padding = pt(8),
----     Paragraph { Text("单元格") }
+--- Table {
+---     TableRow {
+---         TableCell {
+---             rowspan = 2, colspan = 2,
+---             background = "#eaf0fb",
+---             padding = pt(8),
+---             Paragraph { Text("Merged") }
+---         },
+---         TableCell { Paragraph { Text("B") } }
+---     },
+---     TableRow {
+---         TableCell { Paragraph { Text("C") } }
+---     }
 --- }
 --- ```
 function TableCell(options)

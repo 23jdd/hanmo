@@ -78,4 +78,5 @@ return {
     em = units.em,
     rem = units.rem,
     percent = units.percent,
+    fr = units.fr,
 }

@@ -26,6 +26,36 @@
 样式可以直接写在元素属性中，也可以放进 `style = { ... }`；
 同名的直接属性优先于 style 表中的属性。
 
+## Linear layout: Row and Column
+
+| Property | Values | Behavior |
+| --- | --- | --- |
+| align_items | "start", "center", "end", "stretch" | Cross-axis alignment of children; default "start". |
+| align_self | "auto", "start", "center", "end", "stretch" | Overrides the parent alignment; default "auto". |
+| width | fr(1), "2fr" | Fractional width of a direct Row child. |
+| height | fr(1), "2fr" | Fractional minimum height of a direct Column child. |
+
+- Row distributes remaining width after fixed widths, gaps and margins.
+  Unspecified child width counts as one share. Row aligns children vertically.
+- Column normally uses natural child heights. Fractional heights require a
+  definite container height; leftover height after non-fractional children,
+  gaps and margins is allocated by weight. Column aligns children horizontally.
+- Stretch expands auto cross-axis dimensions; explicit dimensions take priority.
+  Column auto widths fill the available width even with start/center/end.
+- Height is a minimum: content can grow. Row remains indivisible; Column
+  can paginate normally, but explicit PageBreak is not allowed inside a
+  Column that distributes fractional heights.
+
+```lua
+Row {
+    width = pt(300), height = pt(100), gap = pt(10),
+    align_items = "center",
+    Block { width = pt(80), height = pt(40), background = "#ff0000" },
+    Block { width = fr(1), height = pt(20), align_self = "end", background = "#008000" },
+    Block { width = fr(2), align_self = "stretch", background = "#0000ff" }
+}
+```
+
 ## Extended typography
 
 All style properties can be placed directly on a node or in its

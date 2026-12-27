@@ -28,3 +28,18 @@ func TestInvalidLengths(t *testing.T) {
 		t.Error("accepted unset length")
 	}
 }
+
+func TestFractionUnits(t *testing.T) {
+	l, err := ParseLength("2.5fr")
+	if err != nil || l != Fraction(2.5) {
+		t.Fatalf("got %v, %v", l, err)
+	}
+	if _, err := l.ResolveWith(12, 12, 100); err == nil {
+		t.Fatal("fr must be allocated by layout")
+	}
+	for _, input := range []string{"0fr", "-1fr", "NaNfr", "Inffr"} {
+		if _, err := ParseLength(input); err == nil {
+			t.Errorf("accepted %q", input)
+		}
+	}
+}

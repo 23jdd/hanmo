@@ -12,6 +12,7 @@ type Style struct {
 	Color                                                                                                                string
 	Background                                                                                                           string
 	TextAlign                                                                                                            string
+	AlignItems, AlignSelf                                                                                                string
 	Width                                                                                                                Length
 	Height                                                                                                               Length
 	Margin                                                                                                               Insets

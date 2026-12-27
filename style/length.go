@@ -20,6 +20,7 @@ const (
 	Em      Unit = "em"
 	Rem     Unit = "rem"
 	Percent Unit = "%"
+	Fr      Unit = "fr"
 )
 
 type Length struct {
@@ -35,6 +36,7 @@ func Pixels(value float64) Length      { return Length{value, Px} }
 func Ems(value float64) Length         { return Length{value, Em} }
 func Rems(value float64) Length        { return Length{value, Rem} }
 func Percentage(value float64) Length  { return Length{value, Percent} }
+func Fraction(value float64) Length    { return Length{value, Fr} }
 
 func (l Length) IsSet() bool { return l.Unit != Unset }
 
@@ -48,13 +50,24 @@ func (l Length) ToPoints() (float64, error) {
 func (l Length) ResolveWith(em, rem, reference float64) (float64, error) {
 	return l.Resolve(em, rem, reference, true)
 }
-func (l Length) Validate() error { _, err := l.ResolveWith(1, 1, 1); return err }
+func (l Length) Validate() error {
+	if l.Unit == Fr {
+		if math.IsNaN(l.Value) || math.IsInf(l.Value, 0) || l.Value <= 0 || l.Value > 1e6 {
+			return fmt.Errorf("fr weight must be positive and at most 1e6")
+		}
+		return nil
+	}
+	_, err := l.ResolveWith(1, 1, 1)
+	return err
+}
 func (l Length) Resolve(em, rem, reference float64, relative bool) (float64, error) {
 	if math.IsNaN(l.Value) || math.IsInf(l.Value, 0) {
 		return 0, fmt.Errorf("non-finite length")
 	}
 	var factor float64
 	switch l.Unit {
+	case Fr:
+		return 0, fmt.Errorf("fr requires main-axis space allocation in a Row or Column")
 	case Pt:
 		factor = 1
 	case Mm:
@@ -93,7 +106,7 @@ func (l Length) Resolve(em, rem, reference float64, relative bool) (float64, err
 // ParseLength accepts a number with an explicit unit, such as "12pt".
 func ParseLength(s string) (Length, error) {
 	s = strings.TrimSpace(s)
-	for _, unit := range []Unit{Rem, Em, Percent, Pt, Mm, Cm, In, Px} {
+	for _, unit := range []Unit{Rem, Em, Percent, Pt, Mm, Cm, In, Px, Fr} {
 		if !strings.HasSuffix(s, string(unit)) {
 			continue
 		}

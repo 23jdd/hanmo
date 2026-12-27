@@ -212,6 +212,9 @@ func (e *Engine) measure(n *document.Styled, available float64) ([]band, error) 
 	local := *n
 	local.Style = s
 	n = &local
+	if s.WidthFr > 0 || s.HeightFr > 0 {
+		return nil, fmt.Errorf("unresolved fr dimension: use width in a Row or height in a Column")
+	}
 	if n.Node.Kind() == document.KindPageBreak {
 		return []band{{pageBreak: true}}, nil
 	}
@@ -255,7 +258,13 @@ func (e *Engine) measure(n *document.Styled, available float64) ([]band, error) 
 			sh = math.Max(0, s.Height-s.Padding.Vertical()-2*s.BorderWidth)
 		}
 		bs = []band{{height: sh, boxes: []Box{{Kind: Shape, Rect: Rect{W: sw, H: sh}, Style: s, Shape: v.Type, Path: v.Path}}}}
-	case *document.Row, *document.TableRow:
+	case *document.Row:
+		var b band
+		b, err = e.flexRow(n.Children, inner, s)
+		bs = []band{b}
+	case *document.Column:
+		bs, err = e.flexColumn(n.Children, inner, s)
+	case *document.TableRow:
 		var b band
 		b, err = e.row(n.Children, inner, s.Gap, 0)
 		bs = []band{b}
@@ -274,25 +283,7 @@ func (e *Engine) measure(n *document.Styled, available float64) ([]band, error) 
 			bs = append(bs, b)
 		}
 	case *document.Table:
-		cols := 0
-		for _, r := range n.Children {
-			cols = max(cols, len(r.Children))
-		}
-		for i, r := range n.Children {
-			var b band
-			b, err = e.row(r.Children, inner, s.Gap, cols)
-			if err != nil {
-				break
-			}
-			if r.Style.Background.A != 0 {
-				b.boxes = append([]Box{{Kind: Decoration, Rect: Rect{W: inner, H: b.height}, Style: r.Style}}, b.boxes...)
-			}
-			if i > 0 && s.Gap > 0 {
-				b.boxes = shifted(b.boxes, 0, s.Gap)
-				b.height += s.Gap
-			}
-			bs = append(bs, b)
-		}
+		bs, err = e.table(n, v, inner, s.Gap)
 	case *document.Canvas:
 		var b band
 		for _, child := range n.Children {

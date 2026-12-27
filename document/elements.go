@@ -70,6 +70,8 @@ func (n *TableRow) Children() []Node { return n.Content }
 type TableCell struct {
 	Base
 	Content []Node
+	// Zero is the Go zero-value default (one row/column).
+	RowSpan, ColSpan int
 }
 
 func (*TableCell) Kind() Kind         { return KindTableCell }

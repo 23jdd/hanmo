@@ -124,6 +124,20 @@ function percent(value)
     return unavailable()
 end
 
+--- # fr
+---
+--- Fraction of remaining main-axis space. The weight must be positive.
+--- Use width in Row children or height in Column children.
+--- A Column using fr requires a definite height.
+---
+--- ## Example
+---
+--- ```lua
+--- Row { Block { width = fr(1) }, Block { width = fr(2) } }
+--- ```
+function fr(value)
+    return unavailable()
+end
 return {
     pt = pt,
     mm = mm,
@@ -133,4 +147,5 @@ return {
     em = em,
     rem = rem,
     percent = percent,
+    fr = fr,
 }

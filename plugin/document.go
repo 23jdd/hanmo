@@ -29,7 +29,7 @@ func (r *Runtime) registerDocumentAPI() {
 	for name, unit := range map[string]style.Unit{
 		"pt": style.Pt, "mm": style.Mm, "cm": style.Cm,
 		"inches": style.In, "px": style.Px,
-		"em": style.Em, "rem": style.Rem, "percent": style.Percent,
+		"em": style.Em, "rem": style.Rem, "percent": style.Percent, "fr": style.Fr,
 	} {
 		u := unit
 		fn := L.NewFunction(func(L *lua.LState) int {
@@ -123,6 +123,7 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	var text, src, alt string
 	level := 1
 	columns := 2
+	rowSpan, colSpan := 1, 1
 	shapeType := "rect"
 	var shapePath []document.PathSegment
 	var parseErr error
@@ -175,6 +176,15 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 				} else {
 					columns = int(number)
 				}
+			case kind == document.KindTableCell && (name == "rowspan" || name == "colspan"):
+				number, ok := value.(lua.LNumber)
+				if !ok || number < 1 || number > document.MaxTableSpan || math.Trunc(float64(number)) != float64(number) {
+					parseErr = fmt.Errorf("%s must be an integer between 1 and %d", name, document.MaxTableSpan)
+				} else if name == "rowspan" {
+					rowSpan = int(number)
+				} else {
+					colSpan = int(number)
+				}
 			case kind == document.KindShape && name == "type":
 				shapeType, parseErr = stringValue(value, name)
 			case kind == document.KindShape && name == "path":
@@ -221,7 +231,7 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	case document.KindTableRow:
 		return &document.TableRow{Base: base, Content: content}, nil
 	case document.KindTableCell:
-		return &document.TableCell{Base: base, Content: content}, nil
+		return &document.TableCell{Base: base, Content: content, RowSpan: rowSpan, ColSpan: colSpan}, nil
 	case document.KindGrid:
 		return &document.Grid{Base: base, Content: content, Columns: columns}, nil
 	case document.KindCanvas:
@@ -368,6 +378,10 @@ func setStyle(s *style.Style, name string, value lua.LValue) error {
 		s.Background, err = stringValue(value, name)
 	case "text_align":
 		s.TextAlign, err = stringValue(value, name)
+	case "align_items":
+		s.AlignItems, err = stringValue(value, name)
+	case "align_self":
+		s.AlignSelf, err = stringValue(value, name)
 	case "width":
 		s.Width, err = lengthValue(value)
 	case "height":

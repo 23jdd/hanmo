@@ -19,6 +19,8 @@ type Computed struct {
 	Color, Background, BorderColor               color.NRGBA
 	Width, Height                                float64
 	HasWidth, HasHeight                          bool
+	WidthFr, HeightFr                            float64
+	AlignItems, AlignSelf                        string
 	Margin, Padding                              Edges
 	Gap, BorderWidth, Left, Top                  float64
 	Typography
@@ -27,7 +29,7 @@ type Computed struct {
 }
 
 func Default() Computed {
-	return Computed{FontFamily: "sans-serif", FontWeight: "normal", FontStyle: "normal", TextAlign: "left", FontSize: 12, RootFontSize: 12, Color: color.NRGBA{A: 255}, BorderColor: color.NRGBA{A: 255}, Typography: defaultTypography()}
+	return Computed{FontFamily: "sans-serif", FontWeight: "normal", FontStyle: "normal", TextAlign: "left", AlignItems: "start", AlignSelf: "auto", FontSize: 12, RootFontSize: 12, Color: color.NRGBA{A: 255}, BorderColor: color.NRGBA{A: 255}, Typography: defaultTypography()}
 }
 
 // Resolve inherits text properties only. A default style may be applied before
@@ -37,6 +39,7 @@ func Resolve(parent Computed, defaults, specified Style) (Computed, error) {
 	// Paragraph-only properties and the inline alignment mode do not leak
 	// into a new paragraph or nested layout box.
 	c.TextIndent, c.ParagraphSpacing, c.MaxLines = 0, 0, 0
+	c.AlignItems, c.AlignSelf = "start", "auto"
 
 	if c.RootFontSize == 0 {
 		c.RootFontSize = 12
@@ -83,6 +86,24 @@ func apply(c *Computed, s Style) error {
 			return fmt.Errorf("unsupported text_align %q", s.TextAlign)
 		}
 	}
+	for _, a := range []struct {
+		name, value string
+		dst         *string
+	}{{"align_items", s.AlignItems, &c.AlignItems}, {"align_self", s.AlignSelf, &c.AlignSelf}} {
+		if a.value == "" {
+			continue
+		}
+		switch a.value {
+		case "start", "center", "end", "stretch":
+		case "auto":
+			if a.name != "align_self" {
+				return fmt.Errorf("invalid %s %q", a.name, a.value)
+			}
+		default:
+			return fmt.Errorf("invalid %s %q", a.name, a.value)
+		}
+		*a.dst = a.value
+	}
 	// A relative font size is always based on the inherited size, never on
 	// another declaration on the same element.
 	if s.FontSize.IsSet() {
@@ -116,6 +137,25 @@ func apply(c *Computed, s Style) error {
 		{"border_width", s.BorderWidth, &c.BorderWidth, false}, {"left", s.Left, &c.Left, false}, {"top", s.Top, &c.Top, false},
 	} {
 		if v.src.IsSet() {
+			var fraction *float64
+			switch v.name {
+			case "width":
+				fraction = &c.WidthFr
+			case "height":
+				fraction = &c.HeightFr
+			}
+			if fraction != nil {
+				*fraction = 0
+				if v.src.Unit == Fr {
+					if err := v.src.Validate(); err != nil {
+						return fmt.Errorf("%s: %w", v.name, err)
+					}
+					c.clearPercent(v.name)
+					*v.dst = 0
+					*fraction = v.src.Value
+					continue
+				}
+			}
 			if v.src.Unit == Percent && v.name != "line_height" {
 				if v.src.Value < 0 {
 					return fmt.Errorf("invalid %s", v.name)
@@ -132,10 +172,10 @@ func apply(c *Computed, s Style) error {
 		}
 	}
 	if s.Width.IsSet() {
-		c.HasWidth = true
+		c.HasWidth = s.Width.Unit != Fr
 	}
 	if s.Height.IsSet() {
-		c.HasHeight = true
+		c.HasHeight = s.Height.Unit != Fr
 	}
 	if err := c.applyBoxEdges("margin", &c.Margin, s.Margin); err != nil {
 		return fmt.Errorf("margin: %w", err)
