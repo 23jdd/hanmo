@@ -15,6 +15,12 @@ end
 ---
 --- **Returns:** Table node。
 ---
+--- **布局规则**
+--- - width 默认填满可用宽度，height 为最小高度；gap 同时控制横向和纵向间距。
+--- - 列数由全表单元格占位（包括 colspan、rowspan）共同推导，列轨道等宽。
+--- - 支持普通盒子样式；Table 只允许 TableRow，至少一行，不直接放 Paragraph。
+--- - 普通行可单独分页，跨行合并所连接的行必须在同一页内放下。
+---
 --- ## Example
 ---
 --- ```lua
@@ -39,6 +45,11 @@ end
 --- height 可指定最小行高。
 ---
 --- **Returns:** TableRow node。
+---
+--- **行高与背景**
+--- - `height` 为行最小高度，默认由所属单元格内容决定；所有单元格扩展到所分配的行/跨行区域。
+--- - `background` 在该行全部宽度绘制，先绘制行背景再绘制各单元格。
+--- - 只能包含 TableCell；前面 rowspan 覆盖的位置无需填写占位。
 ---
 --- ## Example
 ---
@@ -71,6 +82,18 @@ end
 --- - 跨行区域必须在同一页内放下，否则报告分页错误。
 ---
 --- **Returns:** TableCell node。
+---
+--- **盒子与内容**
+--- | 属性 | 默认 / 行为 |
+--- | --- | --- |
+--- | rowspan / colspan | 1 / 1，正整数；跨列或跨行可组合 |
+--- | width | 占用列轨道的宽度（含跨列间距）；显式宽度不能超出轨道 |
+--- | height | 最小高度；根据内容和所属行高扩展 |
+--- | padding | 4pt |
+--- | border_width / border_color | 0.5pt / #B6BDC6 |
+--- | background、gap | 背景与内部垂直子元素间距 |
+--- 内容可包含 Paragraph、Block、Row、Column、Image、Divider 等块级元素；Text 需放入 Paragraph。
+--- 跨行单元格按测量需求撑高覆盖的行，内部没有额外的分隔边框。
 ---
 --- ## Example
 ---

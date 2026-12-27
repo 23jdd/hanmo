@@ -56,6 +56,70 @@ Row {
 }
 ```
 
+## Enum tables
+
+All enum values are ordinary strings or numbers and can replace the original
+literal attributes. The constructor functions and enum tables are available
+globally and through `local h = require("hanmo")`. Constants live in
+[`enums.lua`](enums.lua), which is embedded by the Go runtime.
+
+| Property | Enum table | Default |
+| --- | --- | --- |
+| text_align | TextAlign | LEFT |
+| align_items | AlignItems | START |
+| align_self | AlignSelf | AUTO |
+| vertical_align | VerticalAlign | BASELINE |
+| direction | Direction | LTR |
+| writing_mode | WritingMode | HORIZONTAL_TB |
+| white_space | WhiteSpace | PRE_WRAP |
+| word_break | WordBreak | NORMAL |
+| hyphenation | Hyphenation | MANUAL |
+| overflow_wrap | OverflowWrap | BREAK_WORD |
+| text_overflow | TextOverflow | CLIP |
+| text_transform | TextTransform | NONE |
+| font_family | FontFamily | SANS_SERIF |
+| font_weight | FontWeight | NORMAL |
+| font_style | FontStyle | NORMAL |
+| font_stretch | FontStretch | NORMAL |
+| font_variant | FontVariant | NORMAL |
+| font_kerning | FontKerning | AUTO |
+| text_decoration | TextDecoration | NONE |
+| decoration_style | DecorationStyle | SOLID |
+| text_fill.direction | GradientDirection | HORIZONTAL |
+| font_features keys | FontFeature | Font-dependent |
+| font_variations keys | FontVariation | Font-dependent |
+| page.size | PageSize | A4 |
+| Shape.type | ShapeType | RECT |
+| Shape.path commands | PathCommand | Required for PATH |
+| color / background / border_color / decoration_color | Color | Property-specific |
+
+TextAlign aligns content inside a paragraph; VerticalAlign aligns inline
+runs inside a line; AlignItems/AlignSelf align child boxes on a Row or
+Column's cross axis. These are different coordinate systems.
+
+```lua
+local h = require("hanmo")
+return h.Document {
+    page = { size = h.PageSize.A4, margin = mm(20) },
+    font_family = h.FontFamily.SANS_SERIF,
+    Paragraph {
+        text_align = TextAlign.CENTER,
+        text_decoration = { TextDecoration.UNDERLINE, TextDecoration.OVERLINE },
+        Text {
+            value = "Enum constants",
+            font_weight = FontWeight.SEMI_BOLD,
+            color = Color.NAVY,
+            font_features = { [FontFeature.KERN] = true }
+        }
+    },
+    Divider { thickness = pt(1), color = Color.SLATE }
+}
+```
+
+Color entries are hexadecimal strings, including transparent #00000000.
+Any valid custom #RGB, #RGBA, #RRGGBB, or #RRGGBBAA color is still accepted.
+Enum tables are ordinary mutable Lua tables; treat them as constants.
+
 ## Extended typography
 
 All style properties can be placed directly on a node or in its

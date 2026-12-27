@@ -15,6 +15,18 @@
 ---
 --- 参阅 [style.md](hanmo/style.md) 查看通用样式属性和取值。
 ---
+--- ## 属性作用域
+--- - 元素选项表中的数字索引是子节点，字符串键是属性；子节点必须是连续的 Lua 数组。
+--- - 通用样式可写在 style = { ... } 中，也可直接放在元素属性表，直接属性优先。
+--- - 普通数字表示 pt；支持 1.5em、50% 等带单位的字符串，以及 pt()/mm()/fr() 等函数。
+--- - width 包含内边距和边框，不含 margin；height 通常是最小高度。对齐和分页以容器类型为准。
+---
+--- ## 枚举和颜色
+--- - 使用 TextAlign.CENTER、AlignItems.STRETCH、FontWeight.BOLD、Color.NAVY 等枚举常量，等价于原字符串或数字。
+--- - 既可直接调用全局常量，也可通过 local h = require("hanmo") 然后使用 h.TextAlign.CENTER。
+--- - 详细枚举及示例见 hanmo/enums.lua；常量是普通 Lua table，建议不要修改。
+--- - 实际文档应由 Hanmo 执行；本文件为编辑器声明，不提供独立 Lua 排版运行时。
+---
 --- ## Example
 ---
 --- ```lua
@@ -41,6 +53,7 @@ local table = require("hanmo.table")
 local paint = require("hanmo.paint")
 local page = require("hanmo.page")
 local units = require("hanmo.units")
+local enums = require("hanmo.enums")
 
 return {
     Document = document.Document,
@@ -80,4 +93,31 @@ return {
     rem = units.rem,
     percent = units.percent,
     fr = units.fr,
+    TextAlign = enums.TextAlign,
+    AlignItems = enums.AlignItems,
+    AlignSelf = enums.AlignSelf,
+    VerticalAlign = enums.VerticalAlign,
+    Direction = enums.Direction,
+    WritingMode = enums.WritingMode,
+    WhiteSpace = enums.WhiteSpace,
+    WordBreak = enums.WordBreak,
+    Hyphenation = enums.Hyphenation,
+    OverflowWrap = enums.OverflowWrap,
+    TextOverflow = enums.TextOverflow,
+    TextTransform = enums.TextTransform,
+    FontFamily = enums.FontFamily,
+    FontWeight = enums.FontWeight,
+    FontStyle = enums.FontStyle,
+    FontStretch = enums.FontStretch,
+    FontVariant = enums.FontVariant,
+    FontKerning = enums.FontKerning,
+    TextDecoration = enums.TextDecoration,
+    DecorationStyle = enums.DecorationStyle,
+    GradientDirection = enums.GradientDirection,
+    FontFeature = enums.FontFeature,
+    FontVariation = enums.FontVariation,
+    PageSize = enums.PageSize,
+    ShapeType = enums.ShapeType,
+    PathCommand = enums.PathCommand,
+    Color = enums.Color,
 }

@@ -15,6 +15,13 @@ end
 ---
 --- **Returns:** Block node。
 ---
+--- **盒子布局**
+--- - width 默认填满可用宽度；height 默认为内容高度，显式 height 表示最小高度。
+--- - margin 为外边距，padding 为内边距；两者接受单值或 {top, right, bottom, left}。
+--- - background、border_width、border_color 绘制盒子；gap 为垂直子元素间距。
+--- - 支持普通块和 PageBreak，按内部片段自动分页。align_items 不控制普通 Block 的子元素，横向对齐请用 Column。
+--- - 若作为 Row/Column 的直接子元素，可使用 width=fr(n) 或 height=fr(n) 及 align_self。
+---
 --- ## Example
 ---
 --- ```lua
@@ -39,6 +46,18 @@ end
 --- stretch 仅影响未指定 height 的子元素。Row 是不可拆分的分页片段。
 ---
 --- **Returns:** Row node。
+---
+--- **尺寸与对齐**
+--- | 属性 | 默认 / 行为 |
+--- | --- | --- |
+--- | width | 父容器可用宽度 |
+--- | height | 最高子元素的内容高度（显式值为最小高度） |
+--- | gap | 0，子元素水平间距 |
+--- | align_items | AlignItems.START；CENTER / END / STRETCH |
+--- | 子元素 width | 显式长度、fr(n)，或默认 fr(1) |
+--- | 子元素 align_self | AlignSelf.AUTO；覆盖父级对齐 |
+--- 先扣除固定宽度、边距和间距，再按分数权重分配余宽。若空间不足则报错。
+--- 子元素显式 height 优先于 stretch；Row 整行不可分页，高于一页时报错。
 ---
 --- ## Example
 ---
@@ -65,6 +84,19 @@ end
 ---
 --- **Returns:** Column node。
 ---
+--- **尺寸与对齐**
+--- | 属性 | 默认 / 行为 |
+--- | --- | --- |
+--- | width | 填满可用宽度 |
+--- | height | 由内容决定；fr 子元素要求确定的容器高度 |
+--- | gap | 0，垂直间距 |
+--- | align_items | AlignItems.START；CENTER / END / STRETCH |
+--- | 子元素 height | 自动、显式长度或 fr(n) |
+--- | 子元素 width | 自动填满列宽；显式宽度可水平对齐 |
+--- 先测量普通子元素，剩余高度扣除间距及外边距后按 fr 权重分配。
+--- 高度为最小高度，内容可将其撑高；含 fr 的 Column 不接受显式 PageBreak。
+--- 在普通 Column 中可按内容分页。
+---
 --- ## Example
 ---
 --- ```lua
@@ -90,6 +122,12 @@ end
 --- - `gap`: 水平、垂直间距。
 ---
 --- **Returns:** Grid node。
+---
+--- **尺寸与分页**
+--- - `columns` 取 1–100，默认 2；根据子元素顺序依次填充行。
+--- - 所有列等宽，先扣除横向 gap 后计算列宽；gap 同时作为垂直行间距。
+--- - width 默认填满可用空间，height 为最小高度。每行按最高子元素计算行高。
+--- - 支持自动按行分页，但单行不能拆分；暂不支持 Grid 单元格跨行跨列或自定义列轨道。需要合并请使用 Table。
 ---
 --- ## Example
 ---
@@ -119,6 +157,12 @@ end
 --- - `margin`、`padding`：外边距和内边距。
 ---
 --- **Returns:** Divider node。
+---
+--- **布局细节**
+--- - `Divider()` 与 `Divider {}` 等价；不接收子元素，只绘制水平实线。
+--- - thickness 为实际绘制厚度，默认 1pt；height 为最小占用空间，不改变 thickness。
+--- - color 默认继承。background、border_width、margin、padding 可描述外层盒子。
+--- - 支持在 Row 中使用 width=fr(n)、align_self；在 Canvas 中设置 left/top。分隔线不可拆分分页。
 ---
 --- ## Example
 ---

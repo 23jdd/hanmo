@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/23jdd/Hanmo/document"
+	"github.com/23jdd/Hanmo/libs"
 	"github.com/23jdd/Hanmo/style"
 	lua "github.com/yuin/gopher-lua"
 )
@@ -45,6 +46,25 @@ func (r *Runtime) registerDocumentAPI() {
 		module.RawSetString(name, fn)
 		L.SetGlobal(name, fn)
 	}
+	// The editor enum tables are also the runtime definition. Loading the
+	// embedded source avoids separate lists of constants drifting apart.
+	fn, err := L.LoadString(libs.EnumSource())
+	if err != nil {
+		panic(fmt.Errorf("load embedded Hanmo enums: %w", err))
+	}
+	if err := L.CallByParam(lua.P{Fn: fn, NRet: 1, Protect: true}); err != nil {
+		panic(fmt.Errorf("initialize Hanmo enums: %w", err))
+	}
+	enums, ok := L.Get(-1).(*lua.LTable)
+	L.Pop(1)
+	if !ok {
+		panic("embedded Hanmo enums must return a table")
+	}
+	enums.ForEach(func(key, value lua.LValue) {
+		module.RawSetString(key.String(), value)
+		L.SetGlobal(key.String(), value)
+	})
+	L.PreloadModule("hanmo.enums", func(L *lua.LState) int { L.Push(enums); return 1 })
 	L.PreloadModule("hanmo", func(L *lua.LState) int {
 		L.Push(module)
 		return 1

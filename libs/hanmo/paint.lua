@@ -29,6 +29,13 @@ end
 ---
 --- **Returns:** Shape node。
 ---
+--- **尺寸、颜色和路径**
+--- - type 也可写 ShapeType.RECT、ELLIPSE、LINE、PATH。默认宽度至多 72pt，默认高度 48pt。
+--- - 除 LINE 外，使用 color 填充路径；LINE 使用 color 和 border_width 绘制斜线，方向从左上至右下。
+--- - path 坐标为 pt 或绝对单位 userdata/字符串；不接受 fr 和相对字体单位。PathCommand 提供 MOVE_TO、LINE_TO、QUAD_TO、CUBIC_TO、CLOSE 常量。
+--- - `width`/`height` 是图形盒子，path 中的坐标为局部点坐标，不会自动缩放至盒子大小。
+--- - Shape 不是可编程画布，不接收子元素。
+---
 --- ## Example
 ---
 --- ```lua
@@ -60,6 +67,12 @@ end
 --- 当前 Canvas 作为不可拆分的分页片段，不支持任意绘制回调。
 ---
 --- **Returns:** Canvas node。
+---
+--- **定位规则**
+--- - 子元素可以是 Shape、Image、Divider。left 和 top 表示相对 Canvas 内容区域左上角的偏移。
+--- - width 默认填满可用宽度；height 为最小高度，内容超出可将 Canvas 撑高。
+--- - 后定义的子元素绘制在前定义元素之上；各子元素独立绝对定位，不自动排布。
+--- - 支持背景、边框、margin、padding；Canvas 整体不可拆分分页。
 ---
 --- ## Example
 ---
