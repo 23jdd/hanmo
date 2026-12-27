@@ -24,6 +24,17 @@ type Command struct {
 type Page struct {
 	Width, Height float64
 	Commands      []Command
+	// Text holds semantic character clusters at their shaped positions.
+	// It is intentionally separate from drawing commands: vector and raster
+	// backends retain identical appearance, while searchable PDF can use it.
+	Text []TextCluster
+}
+
+type TextCluster struct {
+	Text          string
+	Origin        Point // baseline, in document points (top-left origin)
+	Advance, Size float64
+	Vertical      bool
 }
 type DisplayList struct{ Pages []Page }
 type Recorder struct{ Page Page }

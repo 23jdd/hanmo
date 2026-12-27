@@ -88,6 +88,7 @@ func (p *Painter) Build(result layout.Result) (DisplayList, error) {
 				if err := p.glyphRun(r, box); err != nil {
 					return list, err
 				}
+				recordText(r, box)
 			}
 		}
 		list.Pages = append(list.Pages, r.Page)

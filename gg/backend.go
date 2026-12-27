@@ -3,13 +3,19 @@ package gg
 
 import (
 	"fmt"
-	"github.com/23jdd/Hanmo/paint"
-	raster "github.com/fogleman/gg"
 	"image"
 	"image/color"
+	"image/gif"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"math"
+	"strings"
+
+	"github.com/23jdd/Hanmo/paint"
+	raster "github.com/fogleman/gg"
+	"golang.org/x/image/bmp"
+	"golang.org/x/image/tiff"
 )
 
 func Render(page paint.Page, dpi float64) (image.Image, error) {
@@ -74,9 +80,40 @@ func Render(page paint.Page, dpi float64) (image.Image, error) {
 	return dc.Image(), nil
 }
 func Write(w io.Writer, page paint.Page, dpi float64) error {
+	return WriteFormat(w, page, dpi, "png")
+}
+
+// SupportsFormat reports the raster formats with a bundled Go encoder.
+func SupportsFormat(format string) bool {
+	switch strings.ToLower(strings.TrimPrefix(format, ".")) {
+	case "png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff":
+		return true
+	default:
+		return false
+	}
+}
+
+// WriteFormat rasterizes one page and encodes it in the requested image
+// format. GIF is a single static image, not an animated document.
+func WriteFormat(w io.Writer, page paint.Page, dpi float64, format string) error {
+	format = strings.ToLower(strings.TrimPrefix(format, "."))
+	if !SupportsFormat(format) {
+		return fmt.Errorf("unsupported raster format %q", format)
+	}
 	img, err := Render(page, dpi)
 	if err != nil {
 		return err
 	}
-	return png.Encode(w, img)
+	switch format {
+	case "jpg", "jpeg":
+		return jpeg.Encode(w, img, &jpeg.Options{Quality: 90})
+	case "gif":
+		return gif.Encode(w, img, &gif.Options{NumColors: 256})
+	case "bmp":
+		return bmp.Encode(w, img)
+	case "tif", "tiff":
+		return tiff.Encode(w, img, &tiff.Options{Compression: tiff.Deflate, Predictor: true})
+	default:
+		return png.Encode(w, img)
+	}
 }

@@ -14,9 +14,54 @@ import (
 	"github.com/23jdd/Hanmo/svg"
 )
 
-type Options struct{ DPI float64 }
+type Options struct {
+	DPI float64
+	// Format selects the encoder explicitly, useful for PDF vs searchable
+	// PDF (epdf), which both normally use a .pdf file extension.
+	Format string
+}
 
-// Export writes PDF as a single multipage file. SVG and PNG write one file
+const Formats = "pdf, epdf, svg, png, jpg, jpeg, gif, bmp, tif, tiff"
+
+func NormalizeFormat(format string) string {
+	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(format), "."))
+}
+
+func SupportsFormat(format string) bool {
+	switch NormalizeFormat(format) {
+	case "pdf", "epdf", "svg":
+		return true
+	default:
+		return gg.SupportsFormat(NormalizeFormat(format))
+	}
+}
+
+func Extension(format string) string {
+	format = NormalizeFormat(format)
+	if format == "epdf" {
+		return ".pdf"
+	}
+	return "." + format
+}
+
+func MatchesExtension(format, ext string) bool {
+	f, x := NormalizeFormat(format), NormalizeFormat(ext)
+	if f == x {
+		return true
+	}
+	switch f {
+	case "epdf":
+		return x == "pdf"
+	case "jpg", "jpeg":
+		return x == "jpg" || x == "jpeg"
+	case "tif", "tiff":
+		return x == "tif" || x == "tiff"
+	default:
+		return false
+	}
+}
+
+// Export writes PDF as a single multipage file. SVG and raster formats write one file
 // per page, with "-001", "-002", ... suffixes for a multipage document.
 func Export(list paint.DisplayList, target string, options Options) ([]string, error) {
 	if len(list.Pages) == 0 {
@@ -26,14 +71,25 @@ func Export(list paint.DisplayList, target string, options Options) ([]string, e
 	if options.DPI == 0 {
 		options.DPI = 144
 	}
-	if ext == ".pdf" {
-		if err := writeFile(target, func(w io.Writer) error { return pdf.Write(w, list) }); err != nil {
+	format := NormalizeFormat(options.Format)
+	if format == "" {
+		format = NormalizeFormat(ext)
+	}
+	if !SupportsFormat(format) {
+		return nil, fmt.Errorf("unsupported output format %q (use %s)", format, Formats)
+	}
+	if !MatchesExtension(format, ext) {
+		return nil, fmt.Errorf("output extension %q does not match %s", ext, format)
+	}
+	if format == "pdf" || format == "epdf" {
+		encode := pdf.Write
+		if format == "epdf" {
+			encode = pdf.WriteSearchable
+		}
+		if err := writeFile(target, func(w io.Writer) error { return encode(w, list) }); err != nil {
 			return nil, err
 		}
 		return []string{target}, nil
-	}
-	if ext != ".svg" && ext != ".png" {
-		return nil, fmt.Errorf("unsupported output format %q (use PDF, SVG or PNG)", ext)
 	}
 	var files []string
 	for i, page := range list.Pages {
@@ -42,10 +98,10 @@ func Export(list paint.DisplayList, target string, options Options) ([]string, e
 			path = fmt.Sprintf("%s-%03d%s", strings.TrimSuffix(target, filepath.Ext(target)), i+1, filepath.Ext(target))
 		}
 		err := writeFile(path, func(w io.Writer) error {
-			if ext == ".svg" {
+			if format == "svg" {
 				return svg.Write(w, page)
 			}
-			return gg.Write(w, page, options.DPI)
+			return gg.WriteFormat(w, page, options.DPI, format)
 		})
 		if err != nil {
 			return files, err

@@ -1,4 +1,5 @@
-// Package pdf encodes a multipage PDF 1.4 with vector path and raster objects.
+// Package pdf encodes a multipage PDF 1.4 with vector paths, raster objects,
+// and an optional searchable Unicode text layer.
 package pdf
 
 import (
@@ -102,12 +103,30 @@ func imageObject(o *objects, img image.Image) (int, error) {
 	return o.add(s), nil
 }
 func Write(w io.Writer, list paint.DisplayList) error {
+	return write(w, list, false)
+}
+
+// WriteSearchable preserves vector rendering and overlays invisible Unicode
+// text objects used for selection, copy, and search by PDF readers.
+func WriteSearchable(w io.Writer, list paint.DisplayList) error {
+	return write(w, list, true)
+}
+
+func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 	if len(list.Pages) == 0 {
 		return fmt.Errorf("no PDF pages")
 	}
 	var o objects
 	catalog := o.add(nil)
 	pages := o.add(nil)
+	var layer *textLayer
+	if searchable {
+		var err error
+		layer, err = newTextLayer(&o, list)
+		if err != nil {
+			return err
+		}
+	}
 	var pageIDs []string
 	type alphaKey struct{ fill, stroke uint8 }
 	states := map[alphaKey]int{}
@@ -172,13 +191,17 @@ func Write(w io.Writer, list paint.DisplayList) error {
 				fmt.Fprintf(&content, "q\n%s 0 0 %s %s %s cm\n/Im%d Do\nQ\n", num(r.W), num(-r.H), num(r.X), num(r.Y+r.H), id)
 			}
 		}
+		fonts := ""
+		if layer != nil {
+			fonts = layer.writePage(&content, page.Text)
+		}
 		content.WriteString("Q\n")
 		s, err := stream("", content.Bytes())
 		if err != nil {
 			return err
 		}
 		contents := o.add(s)
-		pageID := o.add([]byte(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources << /XObject << %s >> /ExtGState << %s >> /Shading << %s >> >> /Contents %d 0 R >>", pages, num(page.Width), num(page.Height), images.String(), ext.String(), shades.String(), contents)))
+		pageID := o.add([]byte(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources << /XObject << %s >> /ExtGState << %s >> /Shading << %s >> %s >> /Contents %d 0 R >>", pages, num(page.Width), num(page.Height), images.String(), ext.String(), shades.String(), fonts, contents)))
 		pageIDs = append(pageIDs, fmt.Sprintf("%d 0 R", pageID))
 	}
 	o.set(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R >>", pages))

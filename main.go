@@ -49,14 +49,14 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	}
 	if o.mode == "export" || o.mode == "render" {
 		f.Float64Var(&o.dpi, "dpi", 144, "raster resolution")
-		f.StringVar(&o.format, "t", "", "output type: pdf (default), svg, png")
+		f.StringVar(&o.format, "t", "", "output type: "+backend.Formats+" (pdf is default; epdf is searchable PDF)")
 		f.StringVar(&o.output, "o", "", "output file (default: entry filename with the chosen extension)")
 	}
 	if o.mode == "preview" {
 		f.Float64Var(&o.dpi, "dpi", 0, "preview resolution (0 matches the display)")
 	}
 	f.Usage = func() {
-		fmt.Fprintln(stderr, "Usage:\n  hanmo [-dir .] [-dpi 144] [-t pdf|svg|png] [-o file] [entry.lua]\n  hanmo preview [-dir .] [entry.lua]\n  hanmo validate [-dir .] [entry.lua]\n\nOptions:")
+		fmt.Fprintln(stderr, "Usage:\n  hanmo [-dir .] [-dpi 144] [-t format] [-o file] [entry.lua]\n  hanmo preview [-dir .] [entry.lua]\n  hanmo validate [-dir .] [entry.lua]\n\nOptions:")
 		f.PrintDefaults()
 	}
 	if err := f.Parse(args); err != nil {
@@ -100,26 +100,24 @@ func parse(args []string, stderr io.Writer) (options, error) {
 		o.font = resolve(o.dir, o.font)
 	}
 	if o.mode == "export" || o.mode == "render" {
-		o.format = strings.ToLower(strings.TrimPrefix(o.format, "."))
+		o.format = backend.NormalizeFormat(o.format)
 		if o.format == "" && o.output != "" {
-			o.format = strings.ToLower(strings.TrimPrefix(filepath.Ext(o.output), "."))
+			o.format = backend.NormalizeFormat(filepath.Ext(o.output))
 		}
 		if o.format == "" {
 			o.format = "pdf"
 		}
-		switch o.format {
-		case "pdf", "svg", "png":
-		default:
-			return o, fmt.Errorf("unsupported output type %q (use pdf, svg or png)", o.format)
+		if !backend.SupportsFormat(o.format) {
+			return o, fmt.Errorf("unsupported output type %q (use %s)", o.format, backend.Formats)
 		}
 		if o.output == "" {
-			o.output = strings.TrimSuffix(o.entry, filepath.Ext(o.entry)) + "." + o.format
+			o.output = strings.TrimSuffix(o.entry, filepath.Ext(o.entry)) + backend.Extension(o.format)
 		} else {
 			o.output = resolve(o.dir, o.output)
 			ext := filepath.Ext(o.output)
 			if ext == "" {
-				o.output += "." + o.format
-			} else if !strings.EqualFold(ext, "."+o.format) {
+				o.output += backend.Extension(o.format)
+			} else if !backend.MatchesExtension(o.format, ext) {
 				return o, fmt.Errorf("output extension %q does not match -t %s", ext, o.format)
 			}
 		}
@@ -187,7 +185,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	files, err := backend.Export(list, o.output, backend.Options{DPI: o.dpi})
+	files, err := backend.Export(list, o.output, backend.Options{DPI: o.dpi, Format: o.format})
 	for _, file := range files {
 		fmt.Fprintln(stdout, file)
 	}
