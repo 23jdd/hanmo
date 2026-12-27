@@ -15,7 +15,7 @@
 - 实时预览与文件热重载。
 
 ## ShowCase
-![](show.svg)
+![《纸上的雨》排版预览](show.svg)
 
 ## Install
 
@@ -75,15 +75,6 @@ return Document {
 | `tif` / `tiff` | `.tif` / `.tiff` | 无损 TIFF |
 
 使用 `-o` 指定输出路径，`-dpi` 控制光栅图像分辨率（默认 144）。PDF 和 EPDF 支持多页；SVG 和光栅图片按页导出，多页时添加 `-001`、`-002` 等编号。EPDF 保留原始矢量绘制，并添加不可见文字层，并非原生可编辑字形。
-
-## Release
-
-推送 `v*` 版本标签后，GitHub Actions 自动测试、构建 Windows、Linux 和 macOS 版本，并发布压缩包及 `SHA256SUMS`。
-
-```sh
-git tag -a v0.1.0 -m "Hanmo v0.1.0"
-git push origin v0.1.0
-```
 
 ## License
 
