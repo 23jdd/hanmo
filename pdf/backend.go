@@ -103,22 +103,28 @@ func imageObject(o *objects, img image.Image) (int, error) {
 	return o.add(s), nil
 }
 func Write(w io.Writer, list paint.DisplayList) error {
-	return write(w, list, false, false)
+	return write(w, list, false, false, false)
 }
 
 // WriteSearchable preserves vector rendering and overlays invisible Unicode
 // text objects used for selection, copy, and search by PDF readers.
 func WriteSearchable(w io.Writer, list paint.DisplayList) error {
-	return write(w, list, true, false)
+	return write(w, list, true, false, false)
 }
 
 // WriteNative draws shaped glyphs with visible PDF text operators and adds
-// document information and hierarchical heading bookmarks.
+// document information and hierarchical heading bookmarks. Font programs
+// are referenced, not embedded; PDF readers may substitute missing fonts.
 func WriteNative(w io.Writer, list paint.DisplayList) error {
-	return write(w, list, false, true)
+	return write(w, list, false, true, false)
 }
 
-func write(w io.Writer, list paint.DisplayList, searchable, nativeText bool) error {
+// WriteNativeEmbedded is the self-contained, font-embedding TPDF mode.
+func WriteNativeEmbedded(w io.Writer, list paint.DisplayList) error {
+	return write(w, list, false, true, true)
+}
+
+func write(w io.Writer, list paint.DisplayList, searchable, nativeText, embedFonts bool) error {
 	if len(list.Pages) == 0 {
 		return fmt.Errorf("no PDF pages")
 	}
@@ -129,7 +135,7 @@ func write(w io.Writer, list paint.DisplayList, searchable, nativeText bool) err
 	var native *nativeLayer
 	if nativeText {
 		var err error
-		native, err = newNativeLayer(&o, list)
+		native, err = newNativeLayer(&o, list, embedFonts)
 		if err != nil {
 			return err
 		}

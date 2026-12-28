@@ -10,6 +10,8 @@ import (
 
 	"github.com/23jdd/Hanmo/paint"
 	"github.com/go-text/typesetting/font"
+	ot "github.com/go-text/typesetting/font/opentype"
+	"github.com/go-text/typesetting/font/opentype/tables"
 	xfont "golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
@@ -53,7 +55,7 @@ func glyphKey(run *paint.NativeText, c paint.NativeCluster, i int) nativeKey {
 	return nativeKey{g.ID, value, math.Round(g.Advance/run.Size*1e6) / 1000}
 }
 
-func newNativeLayer(o *objects, list paint.DisplayList) (*nativeLayer, error) {
+func newNativeLayer(o *objects, list paint.DisplayList, embedFonts bool) (*nativeLayer, error) {
 	l := &nativeLayer{fonts: make(map[*font.Face]*nativeFont)}
 	var fonts []*nativeFont
 	for _, page := range list.Pages {
@@ -65,12 +67,20 @@ func newNativeLayer(o *objects, list paint.DisplayList) (*nativeLayer, error) {
 			f := l.fonts[run.Face]
 			if f == nil {
 				f = &nativeFont{face: run.Face, codes: make(map[nativeKey]nativeCode)}
-				data, err := staticFont(run.Location)
-				if err != nil {
-					return nil, err
-				}
-				if len(data) > 0 {
-					f.name, f.descriptor, err = embeddedDescriptor(o, data)
+				if embedFonts {
+					data, err := staticFont(run.Location)
+					if err != nil {
+						return nil, err
+					}
+					if len(data) > 0 {
+						f.name, f.descriptor, err = embeddedDescriptor(o, data)
+						if err != nil {
+							return nil, err
+						}
+					}
+				} else {
+					var err error
+					f.name, f.descriptor, err = referenceDescriptor(o, run)
 					if err != nil {
 						return nil, err
 					}
@@ -110,6 +120,76 @@ func newNativeLayer(o *objects, list paint.DisplayList) (*nativeLayer, error) {
 	return l, nil
 }
 
+// pdfName escapes a font's actual PostScript name as a PDF name token.
+func pdfName(name string) string {
+	var escaped strings.Builder
+	for _, c := range []byte(name) {
+		if c <= 32 || c >= 127 || strings.ContainsRune("()<>[]{}/%#", rune(c)) {
+			fmt.Fprintf(&escaped, "#%02X", c)
+		} else {
+			escaped.WriteByte(c)
+		}
+	}
+	return escaped.String()
+}
+
+// referenceDescriptor reads only descriptive font tables, never serializing
+// the font program or outlines. The reader resolves the font by PostScript
+// name and may substitute a different installed font.
+func referenceDescriptor(o *objects, run *paint.NativeText) (string, int, error) {
+	face := run.Face
+	desc := face.Font.Describe()
+	name := desc.Family
+	scale := 1000 / float64(face.Upem())
+	x0, y0, x1, y1 := -1000.0, -1000.0, 2000.0, 2000.0
+	angle, flags := 0.0, 4
+	l, closeFont, err := openFont(run.Location)
+	if err != nil {
+		// The face is already loaded; a missing original font file does
+		// not prevent a non-embedded export.
+		l = nil
+	}
+	defer closeFont()
+	if l != nil {
+		if data, err := l.RawTable(ot.MustNewTag("name")); err == nil {
+			if names, _, err := tables.ParseName(data); err == nil {
+				if ps := names.Name(tables.NameID(6)); ps != "" {
+					name = ps
+				}
+			}
+		}
+		if data, err := l.RawTable(ot.MustNewTag("head")); err == nil && len(data) >= 44 {
+			metric := func(off int) float64 {
+				return float64(int16(binary.BigEndian.Uint16(data[off:]))) * scale
+			}
+			x0, y0, x1, y1 = metric(36), metric(38), metric(40), metric(42)
+		}
+		if data, err := l.RawTable(ot.MustNewTag("post")); err == nil && len(data) >= 16 {
+			angle = float64(int32(binary.BigEndian.Uint32(data[4:]))) / 65536
+			if binary.BigEndian.Uint32(data[12:]) != 0 {
+				flags |= 1 // FixedPitch
+			}
+		}
+	}
+	if angle != 0 {
+		flags |= 64 // Italic
+	}
+	if name == "" {
+		name = "Helvetica"
+	}
+	name = pdfName(name)
+	asc, dsc := 800.0, -200.0
+	if ext, ok := face.FontHExtents(); ok {
+		asc, dsc = float64(ext.Ascender)*scale, float64(ext.Descender)*scale
+	}
+	weight := float64(desc.Aspect.Weight)
+	if weight < 100 || weight > 900 {
+		weight = 400
+	}
+	descriptor := o.add([]byte(fmt.Sprintf("<< /Type /FontDescriptor /FontName /%s /FontWeight %s /Flags %d /FontBBox [%s %s %s %s] /ItalicAngle %s /Ascent %s /Descent %s /CapHeight %s /StemV 80 >>", name, num(weight), flags, num(x0), num(y0), num(x1), num(y1), num(angle), num(asc), num(dsc), num(asc))))
+	return name, descriptor, nil
+}
+
 func embeddedDescriptor(o *objects, data []byte) (string, int, error) {
 	f, err := sfnt.Parse(data)
 	if err != nil {
@@ -128,15 +208,7 @@ func embeddedDescriptor(o *objects, data []byte) (string, int, error) {
 	if err != nil || name == "" {
 		name = fmt.Sprintf("HanmoFont%d", len(o.data)+1)
 	}
-	var escaped strings.Builder
-	for _, c := range []byte(name) {
-		if c <= 32 || c >= 127 || strings.ContainsRune("()<>[]{}/%#", rune(c)) {
-			fmt.Fprintf(&escaped, "#%02X", c)
-		} else {
-			escaped.WriteByte(c)
-		}
-	}
-	name = escaped.String()
+	name = pdfName(name)
 	file, err := stream(fmt.Sprintf("/Length1 %d", len(data)), data)
 	if err != nil {
 		return "", 0, err

@@ -20,11 +20,11 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-// staticFont extracts one complete, embeddable TrueType face (including from
-// TTCs). Other outline formats and variable faces use embedded Type 3 glyphs.
-func staticFont(loc font.FontID) ([]byte, error) {
+// openFont opens the selected face without loading the full font program.
+func openFont(loc font.FontID) (*ot.Loader, func(), error) {
+	closeFont := func() {}
 	if loc.File == "" {
-		return nil, nil
+		return nil, closeFont, nil
 	}
 	bundled := map[string][]byte{
 		"hanmo-go-0": goregular.TTF, "hanmo-go-1": gobold.TTF,
@@ -38,19 +38,34 @@ func staticFont(loc font.FontID) ([]byte, error) {
 	} else {
 		file, err := os.Open(loc.File)
 		if err != nil {
-			return nil, fmt.Errorf("open PDF font %q: %w", loc.File, err)
+			return nil, closeFont, fmt.Errorf("open PDF font %q: %w", loc.File, err)
 		}
-		defer file.Close()
+		closeFont = func() { _ = file.Close() }
 		source = file
 	}
 	loaders, err := ot.NewLoaders(source)
 	if err != nil {
-		return nil, err
+		closeFont()
+		return nil, func() {}, err
 	}
 	if int(loc.Index) >= len(loaders) {
-		return nil, fmt.Errorf("invalid PDF font face index %d", loc.Index)
+		closeFont()
+		return nil, func() {}, fmt.Errorf("invalid PDF font face index %d", loc.Index)
 	}
-	l := loaders[loc.Index]
+	return loaders[loc.Index], closeFont, nil
+}
+
+// staticFont extracts one complete, embeddable TrueType face (including from
+// TTCs). Other outline formats and variable faces use embedded Type 3 glyphs.
+func staticFont(loc font.FontID) ([]byte, error) {
+	l, closeFont, err := openFont(loc)
+	if err != nil {
+		return nil, err
+	}
+	defer closeFont()
+	if l == nil {
+		return nil, nil
+	}
 	os2 := ot.MustNewTag("OS/2")
 	var flags uint16
 	if l.HasTable(os2) {

@@ -36,7 +36,7 @@ func TestNativePDF(t *testing.T) {
 		t.Fatal("bookmarks not placed")
 	}
 	var b bytes.Buffer
-	if err = WriteNative(&b, r.Display); err != nil {
+	if err = WriteNativeEmbedded(&b, r.Display); err != nil {
 		t.Fatal(err)
 	}
 	for _, part := range []string{"/Subtype /CIDFontType2", "/FontFile2", "/CIDToGIDMap", "/ToUnicode", "/Outlines", "/Count 3", "/Dest [", "/Info", "/Title " + pdfString("墨"), "/Author " + pdfString("Hanmo"), "/Keywords " + pdfString("PDF, Lua"), "/Lang " + pdfString("zh-CN"), "/Title " + pdfString("Section"), "/Title " + pdfString("Second page"), "/Subtype /Link", "/S /URI"} {
@@ -65,6 +65,27 @@ func TestNativePDF(t *testing.T) {
 	if !strings.Contains(contents, "0 Tr") || !strings.Contains(contents, " Tj") || strings.Contains(contents, "3 Tr") || strings.Contains(contents, "\nf\n") {
 		t.Error("text is not painted by native text operators")
 	}
+	embeddedSize := b.Len()
+	b.Reset()
+	if err = WriteNative(&b, r.Display); err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"/FontFile", "/CharProcs"} {
+		if bytes.Contains(b.Bytes(), []byte(part)) {
+			t.Errorf("default TPDF unexpectedly embeds %s", part)
+		}
+	}
+	for _, part := range []string{"/BaseFont /Go", "/FontDescriptor", "/ToUnicode", "/Outlines", "/Subtype /Link", "/Info"} {
+		if !bytes.Contains(b.Bytes(), []byte(part)) {
+			t.Errorf("reference TPDF missing %s", part)
+		}
+	}
+	if b.Len() >= embeddedSize {
+		t.Errorf("reference TPDF (%d) is not smaller than embedded (%d)", b.Len(), embeddedSize)
+	}
+	if !strings.Contains(strings.Join(pdfStreams(t, b.Bytes()), "\n"), "0 Tr") {
+		t.Error("reference TPDF is missing visible text")
+	}
 	// Original vector and searchable export modes remain unchanged.
 	b.Reset()
 	if err = Write(&b, r.Display); err != nil {
@@ -89,7 +110,7 @@ func TestNativePDF(t *testing.T) {
 		}
 	}
 	b.Reset()
-	if err = WriteNative(&b, r.Display); err != nil {
+	if err = WriteNativeEmbedded(&b, r.Display); err != nil {
 		t.Fatal(err)
 	}
 	for _, part := range []string{"/Subtype /Type3", "/CharProcs", "/ToUnicode"} {

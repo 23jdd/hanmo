@@ -20,6 +20,7 @@ import (
 type options struct {
 	mode, dir, entry, format, output, font string
 	dpi                                    float64
+	embedFonts                             bool
 }
 
 func main() {
@@ -51,12 +52,13 @@ func parse(args []string, stderr io.Writer) (options, error) {
 		f.Float64Var(&o.dpi, "dpi", 144, "raster resolution")
 		f.StringVar(&o.format, "t", "", "output type: "+backend.Formats+" (pdf is default; epdf is searchable; tpdf uses native text)")
 		f.StringVar(&o.output, "o", "", "output file (default: entry filename with the chosen extension)")
+		f.BoolVar(&o.embedFonts, "e", false, "embed fonts in tpdf (default: reference fonts only)")
 	}
 	if o.mode == "preview" {
 		f.Float64Var(&o.dpi, "dpi", 0, "preview resolution (0 matches the display)")
 	}
 	f.Usage = func() {
-		fmt.Fprintln(stderr, "Usage:\n  hanmo [-dir .] [-dpi 144] [-t format] [-o file] [entry.lua]\n  hanmo preview [-dir .] [entry.lua]\n  hanmo validate [-dir .] [entry.lua]\n\nOptions:")
+		fmt.Fprintln(stderr, "Usage:\n  hanmo [-dir .] [-dpi 144] [-t format] [-e] [-o file] [entry.lua]\n  hanmo preview [-dir .] [entry.lua]\n  hanmo validate [-dir .] [entry.lua]\n\nOptions:")
 		f.PrintDefaults()
 	}
 	if err := f.Parse(args); err != nil {
@@ -109,6 +111,9 @@ func parse(args []string, stderr io.Writer) (options, error) {
 		}
 		if !backend.SupportsFormat(o.format) {
 			return o, fmt.Errorf("unsupported output type %q (use %s)", o.format, backend.Formats)
+		}
+		if o.embedFonts && o.format != "tpdf" {
+			return o, fmt.Errorf("-e requires -t tpdf")
 		}
 		if o.output == "" {
 			o.output = strings.TrimSuffix(o.entry, filepath.Ext(o.entry)) + backend.Extension(o.format)
@@ -185,7 +190,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	files, err := backend.Export(list, o.output, backend.Options{DPI: o.dpi, Format: o.format})
+	files, err := backend.Export(list, o.output, backend.Options{DPI: o.dpi, Format: o.format, EmbedFonts: o.embedFonts})
 	for _, file := range files {
 		fmt.Fprintln(stdout, file)
 	}

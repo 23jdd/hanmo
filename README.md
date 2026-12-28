@@ -34,6 +34,7 @@ hanmo preview -dir .
 hanmo -t pdf
 hanmo -t epdf -o searchable.pdf
 hanmo -t tpdf -o native.pdf
+hanmo -t tpdf -e -o embedded.pdf
 hanmo -t svg
 hanmo -t png
 hanmo -t jpg -dpi 300
@@ -92,7 +93,7 @@ Footer {
 | --- | --- | --- |
 | `pdf` | `.pdf` | 矢量路径 PDF |
 | `epdf` | `.pdf` | 矢量 PDF + Unicode 文本层，支持文字选择、复制、搜索 |
-| `tpdf` | `.pdf` | 原生 PDF 文本对象、嵌入字体、书签、超链接、文档元数据 |
+| `tpdf` | `.pdf` | 原生 PDF 文本对象、书签、超链接、文档元数据；`-e` 嵌入字体 |
 | `svg` | `.svg` | 矢量图片 |
 | `png` | `.png` | 无损光栅图片 |
 | `jpg` / `jpeg` | `.jpg` / `.jpeg` | JPEG，质量 90 |
@@ -121,7 +122,9 @@ return Document {
 }
 ```
 
-`hanmo -t tpdf` 输出多页 PDF。文字由 PDF 文本指令直接绘制，支持选择、复制和搜索，而不是叠加不可见文字层。静态 TrueType 字体整字体嵌入（包含 TTC 中选用的字体）；其他轮廓字体使用 Type 3 字体保留形状和文字映射。Type 3 渐变文字使用首个颜色，阴影、描边等仍为矢量效果。禁止嵌入的字体会报错，此时可换字体或选择 `pdf` / `epdf`。
+`hanmo -t tpdf` 输出多页 PDF。文字由 PDF 文本指令直接绘制，支持选择、复制和搜索，而不是叠加不可见文字层。默认只引用字体名称，不嵌入字体文件，可显著减小 PDF 大小；阅读器需要相应字体，或使用替代字体，外观可能不同。
+
+使用 `hanmo -t tpdf -e` 嵌入字体，适合在不同设备上保持排版一致。静态 TrueType 字体整字体嵌入（包含 TTC 中选用的字体）；其他轮廓字体使用 Type 3 字体保留形状和文字映射。Type 3 渐变文字使用首个颜色，阴影、描边等仍为矢量效果。禁止嵌入的字体会报错，此时可省略 `-e`、换字体或选择 `pdf` / `epdf`。
 
 Heading 默认生成分级书签，使用 `bookmark = false` 禁用，或指定自定义书签标题。完整示例见 [examples/tpdf.lua](examples/tpdf.lua)。
 

@@ -48,12 +48,22 @@ func TestParse(t *testing.T) {
 	for _, args := range [][]string{
 		{"-dir", dir, "-t", "docx"},
 		{"-dir", dir, "-t", "svg", "-o", "bad.pdf"},
+		{"-dir", dir, "-t", "svg", "-e"},
+		{"-dir", dir, "-t", "pdf", "-e"},
 		{"-dir", dir, "-dpi", "0"},
 		{"preview", "-dir", dir, "../other.lua"},
 	} {
 		if _, err := parse(args, io.Discard); err == nil {
 			t.Errorf("accepted invalid flags %v", args)
 		}
+	}
+	o, err := parse([]string{"-dir", dir, "-t", "tpdf", "-e"}, io.Discard)
+	if err != nil || !o.embedFonts {
+		t.Fatalf("-e not parsed: %v", err)
+	}
+	o, err = parse([]string{"-dir", dir, "-t", "tpdf"}, io.Discard)
+	if err != nil || o.embedFonts {
+		t.Fatalf("default TPDF should not embed: %v", err)
 	}
 }
 
@@ -82,5 +92,15 @@ func TestExportCommand(t *testing.T) {
 	data, err = os.ReadFile(filepath.Join(dir, "native.pdf"))
 	if err != nil || !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("/ToUnicode")) || !bytes.Contains(data, []byte("/Info")) {
 		t.Fatalf("native PDF export failed: %v", err)
+	}
+	if bytes.Contains(data, []byte("/FontFile")) || bytes.Contains(data, []byte("/CharProcs")) {
+		t.Fatal("default TPDF embedded fonts")
+	}
+	if err := run([]string{"-dir", dir, "-t", "tpdf", "-e", "-o", "embedded.pdf"}, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(filepath.Join(dir, "embedded.pdf"))
+	if err != nil || !bytes.Contains(data, []byte("/FontFile2")) && !bytes.Contains(data, []byte("/CharProcs")) {
+		t.Fatalf("embedded TPDF export failed: %v", err)
 	}
 }

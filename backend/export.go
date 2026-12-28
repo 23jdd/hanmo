@@ -19,6 +19,8 @@ type Options struct {
 	// Format selects the encoder explicitly: PDF, searchable EPDF and
 	// native-text TPDF all normally use a .pdf extension.
 	Format string
+	// EmbedFonts embeds native text fonts only for TPDF.
+	EmbedFonts bool
 }
 
 const Formats = "pdf, epdf, tpdf, svg, png, jpg, jpeg, gif, bmp, tif, tiff"
@@ -78,6 +80,9 @@ func Export(list paint.DisplayList, target string, options Options) ([]string, e
 	if !SupportsFormat(format) {
 		return nil, fmt.Errorf("unsupported output format %q (use %s)", format, Formats)
 	}
+	if options.EmbedFonts && format != "tpdf" {
+		return nil, fmt.Errorf("font embedding (-e) is only supported with tpdf")
+	}
 	if !MatchesExtension(format, ext) {
 		return nil, fmt.Errorf("output extension %q does not match %s", ext, format)
 	}
@@ -87,6 +92,9 @@ func Export(list paint.DisplayList, target string, options Options) ([]string, e
 			encode = pdf.WriteSearchable
 		} else if format == "tpdf" {
 			encode = pdf.WriteNative
+			if options.EmbedFonts {
+				encode = pdf.WriteNativeEmbedded
+			}
 		}
 		if err := writeFile(target, func(w io.Writer) error { return encode(w, list) }); err != nil {
 			return nil, err
