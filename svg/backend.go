@@ -42,6 +42,9 @@ func Write(w io.Writer, page paint.Page) error {
 	for i, c := range page.Commands {
 		switch c.Kind {
 		case paint.PathCommand:
+			if len(c.Path.Segments) == 0 {
+				continue
+			}
 			brush := c.Brush
 			fill, stroke := "none", "none"
 			if g := brush.Gradient; g != nil {

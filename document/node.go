@@ -44,8 +44,14 @@ func (b Base) Children() []Node   { return nil }
 
 type Document struct {
 	Base
-	Page    PageConfig
-	Content []Node
+	Page     PageConfig
+	Metadata Metadata
+	Content  []Node
+}
+
+// Metadata contains PDF document information and the document language.
+type Metadata struct {
+	Title, Author, Subject, Keywords, Creator, Language string
 }
 
 func (*Document) Kind() Kind         { return KindDocument }
@@ -130,8 +136,10 @@ func (*Image) Kind() Kind { return KindImage }
 
 type Heading struct {
 	Base
-	Level   int
-	Content []Node
+	Level         int
+	BookmarkTitle string
+	NoBookmark    bool
+	Content       []Node
 }
 
 func (*Heading) Kind() Kind         { return KindHeading }

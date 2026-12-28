@@ -13,6 +13,9 @@ end
 ---
 --- **Options**
 ---
+--- - `metadata`: TPDF 文档元数据，可设置 `title`（标题）、`author`（作者）、
+---   `subject`（主题）、`keywords`（字符串或字符串数组）、`creator`（创建应用）、
+---   `language`（例如 "zh-CN"）。使用 `hanmo -t tpdf` 导出。
 --- - `page.size`: `"A4"`（默认）或 `"Letter"`。
 --- - `page.width`、`page.height`: 自定义页宽、页高，覆盖预设尺寸。
 --- - `page.margin`: 页面边距，可使用统一长度或
@@ -34,6 +37,7 @@ end
 --- ```lua
 --- return Document {
 ---     page = { size = "A4", margin = mm(20) },
+---     metadata = { title = "Hanmo", author = "Author", keywords = { "Lua", "PDF" }, language = "zh-CN" },
 ---     font_family = "sans-serif",
 ---     Paragraph { Text("Hello Hanmo") }
 --- }
@@ -49,6 +53,8 @@ end
 ---
 --- **Options**
 ---
+--- - `bookmark`: TPDF 默认使用标题文字生成书签，`false` 禁止生成，
+---   字符串指定自定义书签标题。书签按 level 分级并定位到实际分页位置。
 --- - `level`: 1 到 6 的整数，默认为 1。
 --- - 数组部分：Text、Span、Image、Link、LineBreak、PageNumber、PageCount 或语义文字。
 --- - 可用 `font_size` 等通用属性覆盖默认标题样式。
@@ -68,6 +74,7 @@ end
 --- ```lua
 --- Heading {
 ---     level = 2,
+---     bookmark = "Section 2",
 ---     color = "#183153",
 ---     Text("第二章")
 --- }

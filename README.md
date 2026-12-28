@@ -33,6 +33,7 @@ go build -o hanmo.exe .
 hanmo preview -dir .
 hanmo -t pdf
 hanmo -t epdf -o searchable.pdf
+hanmo -t tpdf -o native.pdf
 hanmo -t svg
 hanmo -t png
 hanmo -t jpg -dpi 300
@@ -42,6 +43,8 @@ hanmo -t tiff
 ```
 
 默认读取当前目录的 `main.lua`，保存文件后自动刷新预览。
+
+预览窗口底部显示当前页码，可点击 Prev / Next、滚动鼠标滚轮，或使用方向键、PageUp / PageDown 翻页；Home / End 跳转首页与末页。热重载后保留当前页，页数减少时自动回到有效页面。
 
 ## Example
 
@@ -89,6 +92,7 @@ Footer {
 | --- | --- | --- |
 | `pdf` | `.pdf` | 矢量路径 PDF |
 | `epdf` | `.pdf` | 矢量 PDF + Unicode 文本层，支持文字选择、复制、搜索 |
+| `tpdf` | `.pdf` | 原生 PDF 文本对象、嵌入字体、书签、超链接、文档元数据 |
 | `svg` | `.svg` | 矢量图片 |
 | `png` | `.png` | 无损光栅图片 |
 | `jpg` / `jpeg` | `.jpg` / `.jpeg` | JPEG，质量 90 |
@@ -97,6 +101,29 @@ Footer {
 | `tif` / `tiff` | `.tif` / `.tiff` | 无损 TIFF |
 
 使用 `-o` 指定输出路径，`-dpi` 控制光栅图像分辨率（默认 144）。PDF 和 EPDF 支持多页；SVG 和光栅图片按页导出，多页时添加 `-001`、`-002` 等编号。EPDF 保留原始矢量绘制，并添加不可见文字层，并非原生可编辑字形。
+
+## Native PDF (TPDF)
+
+```lua
+return Document {
+    metadata = {
+        title = "Hanmo",
+        author = "Author",
+        subject = "Native PDF",
+        keywords = { "Lua", "PDF" },
+        creator = "Hanmo",
+        language = "zh-CN"
+    },
+    Heading { level = 1, Text("Chapter 1") },
+    Heading { level = 2, bookmark = "Custom title", Text("Section 1") },
+    Heading { bookmark = false, Text("No bookmark") },
+    Paragraph { Link { href = "https://github.com/23jdd/Hanmo", Text("Hanmo") } }
+}
+```
+
+`hanmo -t tpdf` 输出多页 PDF。文字由 PDF 文本指令直接绘制，支持选择、复制和搜索，而不是叠加不可见文字层。静态 TrueType 字体整字体嵌入（包含 TTC 中选用的字体）；其他轮廓字体使用 Type 3 字体保留形状和文字映射。Type 3 渐变文字使用首个颜色，阴影、描边等仍为矢量效果。禁止嵌入的字体会报错，此时可换字体或选择 `pdf` / `epdf`。
+
+Heading 默认生成分级书签，使用 `bookmark = false` 禁用，或指定自定义书签标题。完整示例见 [examples/tpdf.lua](examples/tpdf.lua)。
 
 ## License
 

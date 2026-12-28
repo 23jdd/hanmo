@@ -23,7 +23,8 @@ const (
 	// previewMargin is the gap around the page, in device-independent pixels.
 	previewMargin = 16
 	// resizeDelay debounces rasterization while the window is being dragged.
-	resizeDelay = 150 * time.Millisecond
+	resizeDelay      = 150 * time.Millisecond
+	navigationHeight = 44 // height of the page toolbar in device-independent pixels
 )
 
 type viewer struct {
@@ -47,14 +48,17 @@ type viewer struct {
 	pendingScale     float64
 	resizeAt         time.Time
 
-	statusImage *eb.Image
-	statusKey   string
+	statusImage     *eb.Image
+	statusKey       string
+	navigationImage *eb.Image
+	navigationKey   navigationKey
+	wheelRemainder  float64
 }
 
 func (v *viewer) title() {
 	base := "Hanmo"
 	if len(v.list.Pages) > 0 {
-		base += fmt.Sprintf(" | Page %d/%d | Left / Right", v.index+1, len(v.list.Pages))
+		base += fmt.Sprintf(" | Page %d/%d", v.index+1, len(v.list.Pages))
 	}
 	if v.status != "" {
 		base += " | " + v.status
@@ -87,7 +91,7 @@ func (v *viewer) renderScale(page paint.Page) float64 {
 	if v.screenW <= 0 || v.screenH <= 0 {
 		return 2 // 144 DPI fallback before the first Layout call
 	}
-	return fitScale(page.Width, page.Height, float64(v.screenW), float64(v.screenH), previewMargin*s)
+	return fitScale(page.Width, page.Height, float64(v.screenW), v.contentHeight(float64(v.screenH)), previewMargin*s)
 }
 
 func (v *viewer) rasterize(page paint.Page) (*eb.Image, float64, error) {
@@ -119,7 +123,7 @@ func (v *viewer) load(list paint.DisplayList, index int) error {
 	if len(list.Pages) == 0 {
 		return fmt.Errorf("no pages to preview")
 	}
-	index = max(0, min(len(list.Pages)-1, index))
+	index = clampPage(index, len(list.Pages))
 	page, scale, err := v.rasterize(list.Pages[index])
 	if err != nil {
 		return err
@@ -207,20 +211,11 @@ func (v *viewer) Update() error {
 	if len(v.list.Pages) == 0 {
 		return nil
 	}
-	next := v.index
-	if inpututil.IsKeyJustPressed(eb.KeyRight) || inpututil.IsKeyJustPressed(eb.KeyPageDown) {
-		next++
-	}
-	if inpututil.IsKeyJustPressed(eb.KeyLeft) || inpututil.IsKeyJustPressed(eb.KeyPageUp) {
-		next--
-	}
-	next = max(0, min(len(v.list.Pages)-1, next))
+	next := v.pageNavigation()
 	if v.page == nil || next != v.index {
-		status := v.status
-		if err := v.load(v.list, next); err != nil {
-			v.showError(err)
-		} else if status != "" {
-			v.status = status
+		if err := v.switchPage(next); err != nil {
+			v.status = "Page render failed - see terminal"
+			fmt.Fprintln(os.Stderr, "Preview:", err)
 			v.title()
 		}
 	}
@@ -262,7 +257,7 @@ func (v *viewer) Draw(screen *eb.Image) {
 		}
 		op := &eb.DrawImageOptions{Filter: eb.FilterNearest}
 		op.GeoM.Scale(scale, scale)
-		x, y := (w-pw*scale)/2, (h-ph*scale)/2
+		x, y := (w-pw*scale)/2, (v.contentHeight(h)-ph*scale)/2
 		if math.Abs(scale-1) < 1e-9 {
 			// Keep the 1:1 raster pixel-aligned so text edges stay sharp.
 			x, y = math.Round(x), math.Round(y)
@@ -271,6 +266,9 @@ func (v *viewer) Draw(screen *eb.Image) {
 		}
 		op.GeoM.Translate(x, y)
 		screen.DrawImage(v.page, op)
+	}
+	if len(v.list.Pages) > 0 {
+		v.drawNavigation(screen)
 	}
 	if v.status != "" {
 		// Keep the last good page in view and make failures visible without a modal.
@@ -313,6 +311,7 @@ func run(v *viewer) error {
 		v.deviceScale = 1
 	}
 	eb.SetWindowSize(920, 900)
+	eb.SetWindowSizeLimits(320, 240, -1, -1)
 	eb.SetWindowResizingMode(eb.WindowResizingModeEnabled)
 	v.title()
 	return eb.RunGame(v)

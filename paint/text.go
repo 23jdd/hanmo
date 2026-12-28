@@ -19,12 +19,17 @@ func (p *Painter) glyphRun(r *Recorder, b layout.Box) error {
 	vertical := o.Direction.IsVertical()
 	x, y := rect.X, rect.Y
 	var run Path
-	for _, g := range o.Glyphs {
+	native := &NativeText{Face: o.Face, Size: text.Points(o.Size)}
+	if p.FontLocation != nil {
+		native.Location = p.FontLocation(o.Face.Font)
+	}
+	for i, g := range o.Glyphs {
 		path, err := p.outline(o.Face, g.GlyphID)
 		if err != nil {
 			return err
 		}
 		tx, ty := x+text.Points(g.XOffset), y-text.Points(g.YOffset)
+		outline := path
 		if o.Direction.IsSideways() {
 			// Sideways shaping reports the rotated bounding-box offset,
 			// not the unrotated outline origin.
@@ -36,6 +41,15 @@ func (p *Painter) glyphRun(r *Recorder, b layout.Box) error {
 			path = path.Transform(scale, -scale, tx, ty)
 		}
 		run.Segments = append(run.Segments, path.Segments...)
+		if i == 0 || g.TextIndex() != o.Glyphs[i-1].TextIndex() {
+			count := g.RuneCount
+			for j := i + 1; j < len(o.Glyphs) && o.Glyphs[j].TextIndex() == g.TextIndex(); j++ {
+				count = max(count, o.Glyphs[j].RuneCount)
+			}
+			native.Clusters = append(native.Clusters, NativeCluster{Text: clusterValue(b.Run.Source, g.TextIndex(), count)})
+		}
+		c := &native.Clusters[len(native.Clusters)-1]
+		c.Glyphs = append(c.Glyphs, NativeGlyph{ID: g.GlyphID, Origin: Point{X: tx, Y: ty}, Advance: math.Abs(text.Points(g.Advance)), Sideways: o.Direction.IsSideways(), Outline: outline})
 		if vertical {
 			y += math.Abs(text.Points(g.Advance))
 		} else {
@@ -80,7 +94,9 @@ func (p *Painter) glyphRun(r *Recorder, b layout.Box) error {
 		}
 		brush.Gradient = &LinearGradient{Start: start, End: end, From: s.WithOpacity(g.From), To: s.WithOpacity(g.To)}
 	}
-	r.DrawPath(run, brush)
+	// A text command retains the original path for vector/raster/EPDF
+	// backends, and semantic glyphs for TPDF. Record empty space glyphs too.
+	r.Page.Commands = append(r.Page.Commands, Command{Kind: PathCommand, Path: run, Brush: brush, Native: native})
 	if st := s.Stroke; st != nil && st.Width > 0 {
 		r.DrawPath(run, Brush{Stroke: s.WithOpacity(st.Color), StrokeWidth: st.Width})
 	}

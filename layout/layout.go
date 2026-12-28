@@ -22,6 +22,7 @@ const (
 	Shape
 	LinkRegion
 	PageField
+	BookmarkRegion
 )
 
 // Box is positioned layout data in points, with a top-left origin.
@@ -34,6 +35,7 @@ type Box struct {
 	Image                   image.Image
 	Href                    string
 	field                   *pageFieldSlot
+	Bookmark                *Bookmark
 	Shape                   string
 	Path                    []document.PathSegment
 	BorderTop, BorderBottom bool
@@ -44,11 +46,12 @@ type Page struct {
 }
 type Result struct{ Pages []Page }
 type Engine struct {
-	Text       *text.Engine
-	BaseDir    string
-	images     map[string]imageResource
-	bodyHeight float64
-	pageFields map[*document.Styled]*pageFieldSlot
+	Text         *text.Engine
+	BaseDir      string
+	images       map[string]imageResource
+	bodyHeight   float64
+	pageFields   map[*document.Styled]*pageFieldSlot
+	inPageRegion bool
 }
 
 func New(t *text.Engine, baseDir string) *Engine {
@@ -157,7 +160,9 @@ func (e *Engine) layoutPages(root *document.Styled) (Result, error) {
 	for _, n := range root.Children {
 		switch n.Node.Kind() {
 		case document.KindHeader, document.KindFooter:
+			e.inPageRegion = true
 			bands, er := e.measure(n, cw)
+			e.inPageRegion = false
 			if er != nil {
 				return Result{}, er
 			}
@@ -266,6 +271,11 @@ func (e *Engine) measureIn(n *document.Styled, available, referenceHeight float6
 	case *document.Paragraph, *document.Heading:
 		bs, err = e.paragraph(n, inner)
 		s.Margin.Bottom += s.ParagraphSpacing
+		if heading, ok := v.(*document.Heading); ok && err == nil && !e.inPageRegion && !heading.NoBookmark && len(bs) > 0 {
+			if title := headingTitle(heading); title != "" {
+				bs[0].boxes = append([]Box{{Kind: BookmarkRegion, Bookmark: &Bookmark{Title: title, Level: heading.Level}}}, bs[0].boxes...)
+			}
+		}
 	case *document.Image:
 		var p imagePlacement
 		imageStyle := s

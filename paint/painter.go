@@ -12,7 +12,10 @@ type glyphKey struct {
 	face *font.Face
 	id   font.GID
 }
-type Painter struct{ outlines map[glyphKey]Path }
+type Painter struct {
+	outlines     map[glyphKey]Path
+	FontLocation func(*font.Font) font.FontID
+}
 
 func NewPainter() *Painter { return &Painter{outlines: make(map[glyphKey]Path)} }
 
@@ -87,6 +90,10 @@ func (p *Painter) Build(result layout.Result) (DisplayList, error) {
 				w, h := min(page.Width, rect.X+rect.W)-x, min(page.Height, rect.Y+rect.H)-y
 				if w > 0 && h > 0 {
 					r.Page.Links = append(r.Page.Links, LinkRegion{Rect: Rect{X: x, Y: y, W: w, H: h}, Href: box.Href})
+				}
+			case layout.BookmarkRegion:
+				if box.Bookmark != nil {
+					r.Page.Bookmarks = append(r.Page.Bookmarks, Bookmark{Title: box.Bookmark.Title, Level: box.Bookmark.Level, Position: Point{X: rect.X, Y: rect.Y}})
 				}
 			case layout.PageField:
 				return list, fmt.Errorf("unresolved page field")

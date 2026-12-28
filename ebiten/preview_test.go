@@ -20,7 +20,7 @@ func TestRenderScaleFitsPhysicalScreen(t *testing.T) {
 	bounds := img.Bounds()
 	margin := 2 * previewMargin * 1.5
 	availW := 1380 - margin
-	availH := 1350 - margin
+	availH := 1350 - margin - navigationHeight*1.5
 	if float64(bounds.Dx()) > availW || float64(bounds.Dy()) > availH {
 		t.Fatalf("raster %dx%d does not fit in the available %vx%v", bounds.Dx(), bounds.Dy(), availW, availH)
 	}

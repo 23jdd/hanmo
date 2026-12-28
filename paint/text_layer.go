@@ -60,3 +60,15 @@ func recordText(r *Recorder, b layout.Box) {
 		i = j
 	}
 }
+
+func clusterValue(source []rune, index, count int) string {
+	if index < 0 || index >= len(source) || count <= 0 {
+		return ""
+	}
+	return strings.Map(func(c rune) rune {
+		if c == '\u00ad' || c == '\u2060' {
+			return -1
+		}
+		return c
+	}, string(source[index:min(index+count, len(source))]))
+}

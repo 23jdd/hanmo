@@ -1,6 +1,9 @@
 package paint
 
-import "image"
+import (
+	"github.com/go-text/typesetting/font"
+	"image"
+)
 
 // Canvas records vector paths and images with already-resolved geometry.
 type Canvas interface {
@@ -15,11 +18,12 @@ const (
 )
 
 type Command struct {
-	Kind  CommandKind
-	Path  Path
-	Brush Brush
-	Image image.Image
-	Rect  Rect
+	Kind   CommandKind
+	Path   Path
+	Brush  Brush
+	Image  image.Image
+	Rect   Rect
+	Native *NativeText
 }
 type Page struct {
 	Width, Height float64
@@ -27,8 +31,9 @@ type Page struct {
 	// Text holds semantic character clusters at their shaped positions.
 	// It is intentionally separate from drawing commands: vector and raster
 	// backends retain identical appearance, while searchable PDF can use it.
-	Text  []TextCluster
-	Links []LinkRegion
+	Text      []TextCluster
+	Links     []LinkRegion
+	Bookmarks []Bookmark
 }
 
 type LinkRegion struct {
@@ -42,7 +47,35 @@ type TextCluster struct {
 	Advance, Size float64
 	Vertical      bool
 }
-type DisplayList struct{ Pages []Page }
+type Metadata struct{ Title, Author, Subject, Keywords, Creator, Language string }
+type Bookmark struct {
+	Title    string
+	Level    int
+	Position Point
+}
+
+// NativeText carries shaped font and glyph data alongside the vector fallback.
+type NativeText struct {
+	Face     *font.Face
+	Location font.FontID
+	Size     float64
+	Clusters []NativeCluster
+}
+type NativeCluster struct {
+	Text   string
+	Glyphs []NativeGlyph
+}
+type NativeGlyph struct {
+	ID       font.GID
+	Origin   Point
+	Advance  float64
+	Sideways bool
+	Outline  Path // in font units; shared, immutable
+}
+type DisplayList struct {
+	Pages    []Page
+	Metadata Metadata
+}
 type Recorder struct{ Page Page }
 
 func NewRecorder(width, height float64) *Recorder {

@@ -49,7 +49,7 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	}
 	if o.mode == "export" || o.mode == "render" {
 		f.Float64Var(&o.dpi, "dpi", 144, "raster resolution")
-		f.StringVar(&o.format, "t", "", "output type: "+backend.Formats+" (pdf is default; epdf is searchable PDF)")
+		f.StringVar(&o.format, "t", "", "output type: "+backend.Formats+" (pdf is default; epdf is searchable; tpdf uses native text)")
 		f.StringVar(&o.output, "o", "", "output file (default: entry filename with the chosen extension)")
 	}
 	if o.mode == "preview" {

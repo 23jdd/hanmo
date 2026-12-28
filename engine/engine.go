@@ -38,10 +38,13 @@ func (e *Engine) Compile(doc *document.Document, baseDir string) (*Result, error
 	if err != nil {
 		return nil, err
 	}
-	display, err := paint.NewPainter().Build(positioned)
+	painter := paint.NewPainter()
+	painter.FontLocation = e.Typography.FontLocation
+	display, err := painter.Build(positioned)
 	if err != nil {
 		return nil, err
 	}
+	display.Metadata = paint.Metadata(doc.Metadata)
 	return &Result{Document: doc, Styled: styled, Layout: positioned, Display: display}, nil
 }
 func (e *Engine) CompileFile(path string) (*Result, error) {

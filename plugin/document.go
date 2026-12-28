@@ -151,6 +151,9 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	}
 
 	var page = document.A4()
+	var metadata document.Metadata
+	var bookmarkTitle string
+	var noBookmark bool
 	var text, src, alt, href string
 	var crop *document.ImageCrop
 	level := 1
@@ -189,6 +192,17 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 			switch {
 			case kind == document.KindDocument && name == "page":
 				page, parseErr = parsePage(value)
+			case kind == document.KindDocument && name == "metadata":
+				metadata, parseErr = parseMetadata(value)
+			case kind == document.KindHeading && name == "bookmark":
+				switch v := value.(type) {
+				case lua.LBool:
+					noBookmark = !bool(v)
+				case lua.LString:
+					bookmarkTitle = string(v)
+				default:
+					parseErr = fmt.Errorf("bookmark must be a boolean or title string")
+				}
 			case kind == document.KindText && name == "value":
 				text, parseErr = stringValue(value, name)
 			case kind == document.KindImage && name == "src":
@@ -252,13 +266,13 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	}
 	switch kind {
 	case document.KindDocument:
-		return &document.Document{Base: base, Page: page, Content: content}, nil
+		return &document.Document{Base: base, Page: page, Metadata: metadata, Content: content}, nil
 	case document.KindBlock:
 		return &document.Block{Base: base, Content: content}, nil
 	case document.KindParagraph:
 		return &document.Paragraph{Base: base, Content: content}, nil
 	case document.KindHeading:
-		return &document.Heading{Base: base, Level: level, Content: content}, nil
+		return &document.Heading{Base: base, Level: level, BookmarkTitle: bookmarkTitle, NoBookmark: noBookmark, Content: content}, nil
 	case document.KindLink:
 		if len(content) == 0 {
 			content = []document.Node{&document.Text{Value: href}}
@@ -523,4 +537,48 @@ func parseImageCrop(value lua.LValue) (*document.ImageCrop, error) {
 		*dst = float64(n)
 	})
 	return crop, err
+}
+
+func parseMetadata(value lua.LValue) (document.Metadata, error) {
+	var md document.Metadata
+	tbl, ok := value.(*lua.LTable)
+	if !ok {
+		return md, fmt.Errorf("metadata must be a table")
+	}
+	fields := map[string]*string{"title": &md.Title, "author": &md.Author, "subject": &md.Subject, "keywords": &md.Keywords, "creator": &md.Creator, "language": &md.Language}
+	var err error
+	tbl.ForEach(func(k, v lua.LValue) {
+		if err != nil {
+			return
+		}
+		key, ok := k.(lua.LString)
+		dst := fields[string(key)]
+		if !ok || dst == nil {
+			err = fmt.Errorf("unknown metadata property %s", k.String())
+			return
+		}
+		if string(key) == "keywords" {
+			if items, ok := v.(*lua.LTable); ok {
+				keywords := make([]string, items.Len())
+				count := 0
+				items.ForEach(func(i, item lua.LValue) {
+					idx, ok := i.(lua.LNumber)
+					str, isString := item.(lua.LString)
+					if !ok || !isString || idx < 1 || idx > lua.LNumber(len(keywords)) || math.Trunc(float64(idx)) != float64(idx) {
+						err = fmt.Errorf("metadata keywords must be an array of strings")
+						return
+					}
+					keywords[int(idx)-1] = string(str)
+					count++
+				})
+				if count != len(keywords) {
+					err = fmt.Errorf("metadata keywords must not contain holes")
+				}
+				*dst = strings.Join(keywords, ", ")
+				return
+			}
+		}
+		*dst, err = stringValue(v, "metadata."+string(key))
+	})
+	return md, err
 }

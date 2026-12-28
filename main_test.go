@@ -18,6 +18,9 @@ func TestParse(t *testing.T) {
 		{[]string{"-dir", dir, "-t", "epdf"}, "export", "main.lua", "epdf", "main.pdf"},
 		{[]string{"-dir", dir, "-t", "epdf", "-o", "searchable.pdf"}, "export", "main.lua", "epdf", "searchable.pdf"},
 		{[]string{"-dir", dir, "-o", "a.epdf"}, "export", "main.lua", "epdf", "a.epdf"},
+		{[]string{"-dir", dir, "-t", "tpdf"}, "export", "main.lua", "tpdf", "main.pdf"},
+		{[]string{"-dir", dir, "-t", "tpdf", "-o", "native.pdf"}, "export", "main.lua", "tpdf", "native.pdf"},
+		{[]string{"-dir", dir, "-o", "a.tpdf"}, "export", "main.lua", "tpdf", "a.tpdf"},
 		{[]string{"-dir", dir, "-t", "jpeg"}, "export", "main.lua", "jpeg", "main.jpeg"},
 		{[]string{"-dir", dir, "-t", "jpg", "-o", "a.jpeg"}, "export", "main.lua", "jpg", "a.jpeg"},
 		{[]string{"-dir", dir, "-t", "tiff", "-o", "a.tif"}, "export", "main.lua", "tiff", "a.tif"},
@@ -72,5 +75,12 @@ func TestExportCommand(t *testing.T) {
 	data, err = os.ReadFile(filepath.Join(dir, "main.pdf"))
 	if err != nil || !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("/ToUnicode")) {
 		t.Fatalf("searchable PDF export failed: %v", err)
+	}
+	if err := run([]string{"-dir", dir, "-t", "tpdf", "-o", "native.pdf"}, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(filepath.Join(dir, "native.pdf"))
+	if err != nil || !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("/ToUnicode")) || !bytes.Contains(data, []byte("/Info")) {
+		t.Fatalf("native PDF export failed: %v", err)
 	}
 }

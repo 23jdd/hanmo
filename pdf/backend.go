@@ -103,16 +103,22 @@ func imageObject(o *objects, img image.Image) (int, error) {
 	return o.add(s), nil
 }
 func Write(w io.Writer, list paint.DisplayList) error {
-	return write(w, list, false)
+	return write(w, list, false, false)
 }
 
 // WriteSearchable preserves vector rendering and overlays invisible Unicode
 // text objects used for selection, copy, and search by PDF readers.
 func WriteSearchable(w io.Writer, list paint.DisplayList) error {
-	return write(w, list, true)
+	return write(w, list, true, false)
 }
 
-func write(w io.Writer, list paint.DisplayList, searchable bool) error {
+// WriteNative draws shaped glyphs with visible PDF text operators and adds
+// document information and hierarchical heading bookmarks.
+func WriteNative(w io.Writer, list paint.DisplayList) error {
+	return write(w, list, false, true)
+}
+
+func write(w io.Writer, list paint.DisplayList, searchable, nativeText bool) error {
 	if len(list.Pages) == 0 {
 		return fmt.Errorf("no PDF pages")
 	}
@@ -120,6 +126,14 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 	catalog := o.add(nil)
 	pages := o.add(nil)
 	var layer *textLayer
+	var native *nativeLayer
+	if nativeText {
+		var err error
+		native, err = newNativeLayer(&o, list)
+		if err != nil {
+			return err
+		}
+	}
 	if searchable {
 		var err error
 		layer, err = newTextLayer(&o, list)
@@ -128,12 +142,14 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 		}
 	}
 	var pageIDs []string
+	var pageObjects []int
 	type alphaKey struct{ fill, stroke uint8 }
 	states := map[alphaKey]int{}
 	for _, page := range list.Pages {
 		var content bytes.Buffer
 		var images, ext, shades strings.Builder
 		used := map[int]bool{}
+		nativeUsed := map[int]bool{}
 		fmt.Fprintf(&content, "q\n1 0 0 -1 0 %s cm\n", num(page.Height))
 		for _, c := range page.Commands {
 			switch c.Kind {
@@ -143,7 +159,8 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 					b.Fill = g.From
 				}
 				fill, stroke := b.Fill.A > 0, b.Stroke.A > 0 && b.StrokeWidth > 0
-				if !fill && !stroke {
+				isText := native != nil && c.Native != nil && native.fonts[c.Native.Face] != nil
+				if !isText && ((!fill && !stroke) || len(c.Path.Segments) == 0) {
 					continue
 				}
 				content.WriteString("q\n")
@@ -158,11 +175,26 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 					used[id] = true
 				}
 				fmt.Fprintf(&content, "/GS%d gs\n", id)
-				if fill {
+				if fill || isText {
 					fmt.Fprintf(&content, "%s rg\n", rgb(b.Fill))
 				}
 				if stroke {
 					fmt.Fprintf(&content, "%s RG\n%s w 1 J 1 j\n", rgb(b.Stroke), num(b.StrokeWidth))
+				}
+				if isText {
+					// TrueType text can itself establish the gradient clip.
+					// Type 3 uses the first stop, as text clipping is not
+					// supported consistently for Type 3 fonts.
+					if g := b.Gradient; g != nil && fill && native.fonts[c.Native.Face].descriptor != 0 {
+						sh := o.add([]byte(fmt.Sprintf("<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [%s %s] /Function << /FunctionType 2 /Domain [0 1] /C0 [%s] /C1 [%s] /N 1 >> /Extend [true true] >>", point(g.Start), point(g.End), rgb(g.From), rgb(g.To))))
+						fmt.Fprintf(&shades, "/Sh%d %d 0 R ", sh, sh)
+						native.writeRun(&content, c.Native, nativeUsed, 7)
+						fmt.Fprintf(&content, "/Sh%d sh\n", sh)
+					} else {
+						native.writeRun(&content, c.Native, nativeUsed, 0)
+					}
+					content.WriteString("Q\n")
+					continue
 				}
 				if g := b.Gradient; g != nil && fill {
 					sh := o.add([]byte(fmt.Sprintf("<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [%s %s] /Function << /FunctionType 2 /Domain [0 1] /C0 [%s] /C1 [%s] /N 1 >> /Extend [true true] >>", point(g.Start), point(g.End), rgb(g.From), rgb(g.To))))
@@ -195,6 +227,9 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 		if layer != nil {
 			fonts = layer.writePage(&content, page.Text)
 		}
+		if native != nil {
+			fonts = native.resources(nativeUsed)
+		}
 		content.WriteString("Q\n")
 		s, err := stream("", content.Bytes())
 		if err != nil {
@@ -213,8 +248,19 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 		}
 		pageID := o.add([]byte(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources << /XObject << %s >> /ExtGState << %s >> /Shading << %s >> %s >> /Contents %d 0 R %s >>", pages, num(page.Width), num(page.Height), images.String(), ext.String(), shades.String(), fonts, contents, annotations.String())))
 		pageIDs = append(pageIDs, fmt.Sprintf("%d 0 R", pageID))
+		pageObjects = append(pageObjects, pageID)
 	}
-	o.set(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R >>", pages))
+	extra, info := "", ""
+	if nativeText {
+		info = fmt.Sprintf(" /Info %d 0 R", writeInfo(&o, list.Metadata))
+		if id := writeOutlines(&o, list, pageObjects); id != 0 {
+			extra += fmt.Sprintf(" /Outlines %d 0 R /PageMode /UseOutlines", id)
+		}
+		if list.Metadata.Language != "" {
+			extra += " /Lang " + pdfString(list.Metadata.Language)
+		}
+	}
+	o.set(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R%s >>", pages, extra))
 	o.set(pages, fmt.Sprintf("<< /Type /Pages /Count %d /Kids [%s] >>", len(pageIDs), strings.Join(pageIDs, " ")))
 	var out bytes.Buffer
 	out.WriteString("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
@@ -230,7 +276,7 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 	for _, off := range offsets[1:] {
 		fmt.Fprintf(&out, "%010d 00000 n \n", off)
 	}
-	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets), catalog, xref)
+	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root %d 0 R%s >>\nstartxref\n%d\n%%%%EOF\n", len(offsets), catalog, info, xref)
 	_, err := w.Write(out.Bytes())
 	return err
 }

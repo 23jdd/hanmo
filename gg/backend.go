@@ -45,6 +45,9 @@ func Render(page paint.Page, dpi float64) (image.Image, error) {
 			dc.Pop()
 			continue
 		}
+		if len(c.Path.Segments) == 0 {
+			continue
+		}
 		dc.ClearPath()
 		for _, s := range c.Path.Segments {
 			a, b, d := s.Points[0], s.Points[1], s.Points[2]

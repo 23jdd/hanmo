@@ -16,12 +16,12 @@ import (
 
 type Options struct {
 	DPI float64
-	// Format selects the encoder explicitly, useful for PDF vs searchable
-	// PDF (epdf), which both normally use a .pdf file extension.
+	// Format selects the encoder explicitly: PDF, searchable EPDF and
+	// native-text TPDF all normally use a .pdf extension.
 	Format string
 }
 
-const Formats = "pdf, epdf, svg, png, jpg, jpeg, gif, bmp, tif, tiff"
+const Formats = "pdf, epdf, tpdf, svg, png, jpg, jpeg, gif, bmp, tif, tiff"
 
 func NormalizeFormat(format string) string {
 	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(format), "."))
@@ -29,7 +29,7 @@ func NormalizeFormat(format string) string {
 
 func SupportsFormat(format string) bool {
 	switch NormalizeFormat(format) {
-	case "pdf", "epdf", "svg":
+	case "pdf", "epdf", "tpdf", "svg":
 		return true
 	default:
 		return gg.SupportsFormat(NormalizeFormat(format))
@@ -38,7 +38,7 @@ func SupportsFormat(format string) bool {
 
 func Extension(format string) string {
 	format = NormalizeFormat(format)
-	if format == "epdf" {
+	if format == "epdf" || format == "tpdf" {
 		return ".pdf"
 	}
 	return "." + format
@@ -50,7 +50,7 @@ func MatchesExtension(format, ext string) bool {
 		return true
 	}
 	switch f {
-	case "epdf":
+	case "epdf", "tpdf":
 		return x == "pdf"
 	case "jpg", "jpeg":
 		return x == "jpg" || x == "jpeg"
@@ -81,10 +81,12 @@ func Export(list paint.DisplayList, target string, options Options) ([]string, e
 	if !MatchesExtension(format, ext) {
 		return nil, fmt.Errorf("output extension %q does not match %s", ext, format)
 	}
-	if format == "pdf" || format == "epdf" {
+	if format == "pdf" || format == "epdf" || format == "tpdf" {
 		encode := pdf.Write
 		if format == "epdf" {
 			encode = pdf.WriteSearchable
+		} else if format == "tpdf" {
+			encode = pdf.WriteNative
 		}
 		if err := writeFile(target, func(w io.Writer) error { return encode(w, list) }); err != nil {
 			return nil, err
