@@ -60,7 +60,7 @@ end
 
 --- # Canvas
 ---
---- 使用局部坐标布置 Shape 或 Image 的自定义绘制容器。
+--- 使用局部坐标自由定位块级元素的绝对布局容器。
 --- 原点位于左上角，X 向右，Y 向下。Canvas 子元素可设置
 --- left、top、width 和 height。
 ---
@@ -69,24 +69,29 @@ end
 --- **Returns:** Canvas node。
 ---
 --- **定位规则**
---- - 子元素可以是 Shape、Image、Divider。left 和 top 表示相对 Canvas 内容区域左上角的偏移。
+--- - 子元素支持 Block、Paragraph、Heading、Row、Column、Grid、Table、Canvas、Image、Shape 和 Divider。
+--- - `left` 和 `top` 表示相对 Canvas 内容区域（扣除 padding 和边框）左上角的非负偏移，默认均为 0。
+--- - 子元素保留自身的块级布局与 margin 规则；未设置 width 时使用 left 之后的剩余宽度。
+--- - 百分比 left 相对内容宽度；子元素的百分比 width 相对剩余宽度。若 Canvas 设置了 height，百分比 top 和 height 基于其声明的内容高度，否则以页面正文高度为参照。
 --- - width 默认填满可用宽度；height 为最小高度，内容超出可将 Canvas 撑高。
 --- - 后定义的子元素绘制在前定义元素之上；各子元素独立绝对定位，不自动排布。
---- - 支持背景、边框、margin、padding；Canvas 整体不可拆分分页。
+--- - 支持背景、边框、margin、padding；Canvas 整体不可拆分分页，不允许内部 PageBreak。
+--- - Text、Span 等行内元素需要放在 Paragraph 或 Heading 中；TableRow 和 TableCell 仍需位于 Table 内部。
 ---
 --- ## Example
 ---
 --- ```lua
 --- Canvas {
----     height = pt(60),
----     Shape { width = pt(40), height = pt(40), color = "#2563eb" },
----     Shape {
----         type = "ellipse",
----         left = pt(50),
----         top = pt(10),
----         width = pt(30),
----         height = pt(30),
----         color = "#16a34a"
+---     width = pt(300), height = pt(140),
+---     Shape { width = pt(300), height = pt(80), color = "#e2e8f0" },
+---     Heading { left = pt(16), top = pt(12), width = pt(200), Text("Canvas") },
+---     Block {
+---         left = pt(16), top = pt(84), width = pt(268),
+---         Row {
+---             gap = pt(8),
+---             Paragraph { width = fr(1), Text("Left") },
+---             Paragraph { width = fr(2), Text("Right") }
+---         }
 ---     }
 --- }
 --- ```

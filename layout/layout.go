@@ -208,7 +208,13 @@ func (e *Engine) vertical(nodes []*document.Styled, width, gap float64) ([]band,
 }
 
 func (e *Engine) measure(n *document.Styled, available float64) ([]band, error) {
-	s := n.Style.ForBox(available, e.bodyHeight)
+	return e.measureIn(n, available, e.bodyHeight)
+}
+
+// measureIn provides the containing height for percentage dimensions. Most
+// flowing boxes use the page body; a definite Canvas provides its own height.
+func (e *Engine) measureIn(n *document.Styled, available, referenceHeight float64) ([]band, error) {
+	s := n.Style.ForBox(available, referenceHeight)
 	local := *n
 	local.Style = s
 	n = &local
@@ -298,24 +304,7 @@ func (e *Engine) measure(n *document.Styled, available float64) ([]band, error) 
 		bs, err = e.table(n, v, inner, s.Gap)
 	case *document.Canvas:
 		var b band
-		for _, child := range n.Children {
-			resolved := *child
-			resolved.Style = child.Style.ForBox(inner, e.bodyHeight)
-			child = &resolved
-			if child.Style.Left >= inner {
-				return nil, fmt.Errorf("canvas child outside width")
-			}
-			fragments, er := e.measure(child, inner-child.Style.Left)
-			if er != nil {
-				return nil, er
-			}
-			f, er := flatten(fragments)
-			if er != nil {
-				return nil, er
-			}
-			b.boxes = append(b.boxes, shifted(f.boxes, child.Style.Left, child.Style.Top)...)
-			b.height = math.Max(b.height, child.Style.Top+f.height)
-		}
+		b, err = e.canvas(n.Children, inner, s)
 		bs = []band{b}
 	default:
 		bs, err = e.vertical(n.Children, inner, s.Gap)

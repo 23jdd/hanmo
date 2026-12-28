@@ -97,6 +97,9 @@ type Grid struct {
 func (*Grid) Kind() Kind         { return KindGrid }
 func (n *Grid) Children() []Node { return n.Content }
 
+// Canvas is an absolute-positioned block container. Each child is measured
+// normally and positioned by its left/top offset from the content origin.
+// Children may overlap and are painted in document order.
 type Canvas struct {
 	Base
 	Content []Node

@@ -10,7 +10,7 @@
 
 - 使用 Lua 编写文档、模板和自定义组件。
 - 中英文排版、字体回退、丰富的文字样式。
-- Block、Row、Column、Grid、Table 布局及自动分页。
+- Block、Row、Column、Grid、Table、Canvas 布局及自动分页。
 - 支持 PDF、可搜索 PDF (EPDF)、SVG、PNG、JPEG、GIF、BMP、TIFF 输出。
 - 实时预览与文件热重载。
 

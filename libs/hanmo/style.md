@@ -19,8 +19,8 @@
 | line_height | pt(18) | 最小行高 |
 | border_width | pt(1) | 边框宽度 |
 | border_color | "#94a3b8" | 边框颜色 |
-| left | pt(10) | Canvas 中的水平偏移 |
-| top | pt(10) | Canvas 中的垂直偏移 |
+| left | pt(10), percent(10) | Canvas 子元素相对内容区的水平偏移；百分比基于内容宽度 |
+| top | pt(10), percent(10) | Canvas 子元素相对内容区的垂直偏移；百分比基于声明的内容高度（自动高度时使用页面正文高度） |
 
 字体相关属性、文字颜色、对齐和行高继承自父元素。
 样式可以直接写在元素属性中，也可以放进 `style = { ... }`；

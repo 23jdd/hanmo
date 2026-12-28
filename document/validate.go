@@ -137,7 +137,7 @@ func allows(parent, child Kind) bool {
 			return true
 		}
 		fallthrough
-	case KindRow, KindGrid, KindTableCell, KindHeader, KindFooter:
+	case KindRow, KindGrid, KindCanvas, KindTableCell, KindHeader, KindFooter:
 		switch child {
 		case KindBlock, KindParagraph, KindHeading, KindImage, KindRow, KindColumn, KindShape, KindDivider, KindTable, KindGrid, KindCanvas:
 			return true
@@ -146,8 +146,6 @@ func allows(parent, child Kind) bool {
 		return child == KindTableRow
 	case KindTableRow:
 		return child == KindTableCell
-	case KindCanvas:
-		return child == KindShape || child == KindImage || child == KindDivider
 	case KindParagraph, KindHeading, KindSpan, KindIns, KindDel, KindEm, KindStrong, KindMark, KindSub, KindSup, KindCode:
 		if IsSemanticInline(child) {
 			return true
