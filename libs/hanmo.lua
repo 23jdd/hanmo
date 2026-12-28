@@ -83,6 +83,8 @@ return {
     Shape = paint.Shape,
     Canvas = paint.Canvas,
     PageBreak = page.PageBreak,
+    PageNumber = page.PageNumber,
+    PageCount = page.PageCount,
     Header = page.Header,
     Footer = page.Footer,
     pt = units.pt,

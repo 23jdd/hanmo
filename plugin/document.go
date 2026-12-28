@@ -17,7 +17,7 @@ func (r *Runtime) registerDocumentAPI() {
 	for _, kind := range []document.Kind{
 		document.KindDocument, document.KindBlock, document.KindParagraph,
 		document.KindText, document.KindSpan, document.KindImage, document.KindLink,
-		document.KindHeading, document.KindLineBreak,
+		document.KindHeading, document.KindLineBreak, document.KindPageNumber, document.KindPageCount,
 		document.KindRow, document.KindColumn, document.KindPageBreak, document.KindShape, document.KindDivider,
 		document.KindTable, document.KindTableRow, document.KindTableCell, document.KindGrid,
 		document.KindCanvas, document.KindHeader, document.KindFooter,
@@ -101,6 +101,14 @@ func elementConstructor(kind document.Kind) lua.LGFunction {
 		}
 		if kind == document.KindLineBreak && L.GetTop() == 0 {
 			return pushNode(L, &document.LineBreak{})
+		}
+		if L.GetTop() == 0 {
+			switch kind {
+			case document.KindPageNumber:
+				return pushNode(L, &document.PageNumber{})
+			case document.KindPageCount:
+				return pushNode(L, &document.PageCount{})
+			}
 		}
 		if kind == document.KindDivider && L.GetTop() == 0 {
 			return pushNode(L, &document.Divider{})
@@ -285,6 +293,10 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 		return &document.Text{Base: base, Value: text}, nil
 	case document.KindImage:
 		return &document.Image{Base: base, Source: src, Alt: alt, Crop: crop}, nil
+	case document.KindPageNumber:
+		return &document.PageNumber{Base: base}, nil
+	case document.KindPageCount:
+		return &document.PageCount{Base: base}, nil
 	case document.KindLineBreak:
 		return &document.LineBreak{Base: base}, nil
 	case document.KindPageBreak:

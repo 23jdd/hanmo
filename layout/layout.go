@@ -21,6 +21,7 @@ const (
 	Image
 	Shape
 	LinkRegion
+	PageField
 )
 
 // Box is positioned layout data in points, with a top-left origin.
@@ -32,6 +33,7 @@ type Box struct {
 	Run                     *text.Run
 	Image                   image.Image
 	Href                    string
+	field                   *pageFieldSlot
 	Shape                   string
 	Path                    []document.PathSegment
 	BorderTop, BorderBottom bool
@@ -46,6 +48,7 @@ type Engine struct {
 	BaseDir    string
 	images     map[string]imageResource
 	bodyHeight float64
+	pageFields map[*document.Styled]*pageFieldSlot
 }
 
 func New(t *text.Engine, baseDir string) *Engine {
@@ -88,6 +91,30 @@ func flatten(bands []band) (band, error) {
 }
 
 func (e *Engine) Layout(root *document.Styled) (Result, error) {
+	// A slot belongs to one styled occurrence (including repeated header/footer
+	// instances). Only grow its metrics, so reflow never oscillates on digit widths.
+	e.pageFields = make(map[*document.Styled]*pageFieldSlot)
+	defer func() { e.pageFields = nil }()
+	for pass := 0; pass < 16; pass++ {
+		result, err := e.layoutPages(root)
+		if err != nil {
+			return Result{}, err
+		}
+		if len(e.pageFields) == 0 {
+			return result, nil
+		}
+		changed, err := e.resolvePageFields(&result)
+		if err != nil {
+			return Result{}, err
+		}
+		if !changed {
+			return result, nil
+		}
+	}
+	return Result{}, fmt.Errorf("page number layout did not stabilize after 16 passes")
+}
+
+func (e *Engine) layoutPages(root *document.Styled) (Result, error) {
 	if e.Text == nil {
 		return Result{}, fmt.Errorf("layout requires a typography engine")
 	}

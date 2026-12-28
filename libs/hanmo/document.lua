@@ -50,7 +50,7 @@ end
 --- **Options**
 ---
 --- - `level`: 1 到 6 的整数，默认为 1。
---- - 数组部分：Text、Span、Image 或 LineBreak。
+--- - 数组部分：Text、Span、Image、Link、LineBreak、PageNumber、PageCount 或语义文字。
 --- - 可用 `font_size` 等通用属性覆盖默认标题样式。
 ---
 --- **Returns:** Heading node。
@@ -61,7 +61,7 @@ end
 --- | font_size | 26pt | 21pt | 17pt | 15pt | 13pt | 12pt |
 --- 默认粗体，顶部 margin 8pt、底部 6pt；显式 font_size、font_weight、margin 可覆盖默认值。
 --- 与 Paragraph 使用相同的行内布局及换行机制，支持 `text_align = TextAlign.CENTER`、line_height、writing_mode、max_lines。
---- 标题不是目录或自动编号指令；若需要编号，应在文本中明确提供。
+--- 标题不是目录或自动章节编号指令；章节编号应在文本中明确提供，页码可使用 PageNumber()。
 ---
 --- ## Example
 ---
@@ -78,7 +78,7 @@ end
 
 --- # Paragraph
 ---
---- 文字段落。包含 Text、Span、Image 和 LineBreak 等行内元素。
+--- 文字段落。包含 Text、Span、Image、Link、LineBreak、PageNumber、PageCount 等行内元素。
 --- 自动塑形、断行、基线对齐和按行分页。
 ---
 --- **Options**

@@ -88,6 +88,8 @@ func (p *Painter) Build(result layout.Result) (DisplayList, error) {
 				if w > 0 && h > 0 {
 					r.Page.Links = append(r.Page.Links, LinkRegion{Rect: Rect{X: x, Y: y, W: w, H: h}, Href: box.Href})
 				}
+			case layout.PageField:
+				return list, fmt.Errorf("unresolved page field")
 			case layout.GlyphRun:
 				if box.Run == nil {
 					return list, fmt.Errorf("missing shaped glyph run")

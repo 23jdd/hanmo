@@ -26,6 +26,8 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 	}
 	var spans []text.Span
 	objects := map[int]inlineObject{}
+	fields := map[int]*pageFieldSlot{}
+	nextObject := 0
 	var visit func(*document.Styled, color.NRGBA, string) error
 	visit = func(node *document.Styled, bg color.NRGBA, href string) error {
 		st := node.Style.ForBox(width, limit)
@@ -43,9 +45,19 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 			if err != nil {
 				return err
 			}
-			id := len(objects) + 1
+			nextObject++
+			id := nextObject
 			objects[id] = p
 			spans = append(spans, text.Span{Object: id, Width: p.Width, Height: p.Height, Style: st, Href: href})
+		case *document.PageNumber, *document.PageCount:
+			slot, err := e.pageField(node, st, s)
+			if err != nil {
+				return err
+			}
+			nextObject++
+			fields[nextObject] = slot
+			metrics := slot.metrics
+			spans = append(spans, text.Span{Object: nextObject, Metrics: &metrics, Style: st, Href: href})
 		case *document.Link:
 			for _, c := range node.Children {
 				if err := visit(c, bg, v.Href); err != nil {
@@ -99,7 +111,7 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 				r := run
 				y := inline + r.X
 				advance := math.Abs(text.Points(r.Output.Advance))
-				if r.Object != 0 {
+				if r.Object != 0 && fields[r.Object] == nil {
 					o := objects[r.Object]
 					rect := o.Draw
 					rect.X += left + (line.Height-o.Width)/2
@@ -112,7 +124,11 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 				if st.Background.A != 0 {
 					b.boxes = append(b.boxes, Box{Kind: Decoration, Rect: Rect{X: left, Y: y, W: line.Height, H: advance}, Style: st})
 				}
-				b.boxes = append(b.boxes, Box{Kind: GlyphRun, Rect: Rect{X: base + r.Style.BaselineShift, Y: y, W: line.Height, H: advance}, Style: r.Style, Run: &r})
+				box := Box{Kind: GlyphRun, Rect: Rect{X: base + r.Style.BaselineShift, Y: y, W: line.Height, H: advance}, Style: r.Style, Run: &r}
+				if field := fields[r.Object]; field != nil {
+					box.Kind, box.field, box.Run = PageField, field, nil
+				}
+				b.boxes = append(b.boxes, box)
 				b.addLink(r.Href, Rect{X: left, Y: y, W: line.Height, H: advance})
 			}
 		}
@@ -137,7 +153,7 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 				by = (line.Height + a - d) / 2
 			}
 			by -= r.Style.BaselineShift
-			if r.Object != 0 {
+			if r.Object != 0 && fields[r.Object] == nil {
 				o := objects[r.Object]
 				rect := o.Draw
 				rect.X += x
@@ -151,7 +167,11 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 			if st.Background.A != 0 {
 				b.boxes = append(b.boxes, Box{Kind: Decoration, Rect: Rect{X: x, Y: math.Max(0, by-a), W: advance, H: math.Min(line.Height, a+d)}, Style: st})
 			}
-			b.boxes = append(b.boxes, Box{Kind: GlyphRun, Rect: Rect{X: x, Y: by, W: advance, H: line.Height}, Style: r.Style, Run: &r})
+			box := Box{Kind: GlyphRun, Rect: Rect{X: x, Y: by, W: advance, H: line.Height}, Style: r.Style, Run: &r}
+			if field := fields[r.Object]; field != nil {
+				box.Kind, box.field, box.Run = PageField, field, nil
+			}
+			b.boxes = append(b.boxes, box)
 			b.addLink(r.Href, Rect{X: x, Y: 0, W: advance, H: line.Height})
 		}
 		bands = append(bands, b)

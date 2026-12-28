@@ -70,6 +70,19 @@ Image { src = "logo.svg", width = mm(35), height = mm(25), object_fit = ObjectFi
 
 PDF、EPDF、SVG 支持可点击链接。Image 支持 SVG、WebP 输入、源像素裁剪和五种 `object_fit` 模式（SVG 图片会栅格化）。
 
+## Page numbers
+
+```lua
+Footer {
+    Paragraph {
+        text_align = TextAlign.CENTER,
+        PageNumber(), Text(" / "), PageCount()
+    }
+}
+```
+
+页码从 1 开始，自动根据最终分页更新，也可在正文或页眉中使用。
+
 ## Export formats
 
 | Type | Extension | Description |

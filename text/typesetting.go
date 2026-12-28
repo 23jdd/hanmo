@@ -108,9 +108,16 @@ func (e *Engine) query(s style.Computed) {
 	e.fonts.SetQuery(fontscan.Query{Families: families, Aspect: aspect})
 }
 
-// Span is text with its computed style or one inline attachment represented
-// as a U+FFFC glyph with the supplied advance and baseline-aligned height.
+// AttachmentMetrics represents the measured advance and baseline metrics of
+// an indivisible inline object. Unlike an image, a text field has descent and gap.
+type AttachmentMetrics struct {
+	Advance, Ascent, Descent, Gap float64
+}
+
+// Span is text with its computed style or one atomic inline attachment,
+// represented as a U+FFFC glyph with supplied image dimensions or metrics.
 type Span struct {
+	Metrics       *AttachmentMetrics
 	Href          string
 	Text          string
 	Style         style.Computed
@@ -240,10 +247,18 @@ func (e *Engine) wrapGroup(spans []Span, width float64, base style.Computed, ind
 		s := r.span
 		if s.Object != 0 {
 			a, h := Fixed(s.Width), Fixed(s.Height)
-			if dir.IsVertical() {
+			var descent, gap fixed.Int26_6
+			if s.Metrics != nil {
+				a = Fixed(s.Metrics.Advance)
+				h, descent, gap = Fixed(s.Metrics.Ascent), Fixed(s.Metrics.Descent), Fixed(s.Metrics.Gap)
+				if dir.IsVertical() {
+					a = -a
+				}
+			} else if dir.IsVertical() {
 				a, h = -h, a
 			}
-			o := shaping.Output{Advance: a, Direction: dir, Size: Fixed(s.Style.FontSize), LineBounds: shaping.Bounds{Ascent: h}, GlyphBounds: shaping.Bounds{Ascent: h}, Glyphs: []shaping.Glyph{{Advance: a, XAdvance: a, Width: a, Height: -h, YBearing: h, ClusterIndex: r.start, RuneCount: 1, GlyphCount: 1}}}
+			bounds := shaping.Bounds{Ascent: h, Descent: -descent, Gap: gap}
+			o := shaping.Output{Advance: a, Direction: dir, Size: Fixed(s.Style.FontSize), LineBounds: bounds, GlyphBounds: bounds, Glyphs: []shaping.Glyph{{Advance: a, XAdvance: a, Width: a, Height: -(h + descent), YBearing: h, ClusterIndex: r.start, RuneCount: 1, GlyphCount: 1}}}
 			o.Runes.Offset = r.start
 			o.Runes.Count = 1
 			outputs = append(outputs, o)

@@ -174,7 +174,7 @@ func allows(parent, child Kind) bool {
 			return true
 		}
 		switch child {
-		case KindText, KindSpan, KindImage, KindLineBreak, KindLink:
+		case KindText, KindSpan, KindImage, KindLineBreak, KindLink, KindPageNumber, KindPageCount:
 			return true
 		}
 	}
