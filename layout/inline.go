@@ -2,7 +2,7 @@ package layout
 
 import (
 	"fmt"
-	"image"
+
 	"image/color"
 	"math"
 	"strings"
@@ -12,10 +12,7 @@ import (
 	"github.com/23jdd/Hanmo/text"
 )
 
-type inlineObject struct {
-	img  image.Image
-	w, h float64
-}
+type inlineObject = imagePlacement
 
 func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 	s := n.Style
@@ -29,8 +26,8 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 	}
 	var spans []text.Span
 	objects := map[int]inlineObject{}
-	var visit func(*document.Styled, color.NRGBA) error
-	visit = func(node *document.Styled, bg color.NRGBA) error {
+	var visit func(*document.Styled, color.NRGBA, string) error
+	visit = func(node *document.Styled, bg color.NRGBA, href string) error {
 		st := node.Style.ForBox(width, limit)
 		if node.Node.Style().Background != "" || st.Background.A != 0 {
 			bg = st.Background
@@ -38,20 +35,26 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 		st.Background = bg
 		switch v := node.Node.(type) {
 		case *document.Text:
-			spans = append(spans, text.Span{Text: v.Value, Style: st})
+			spans = append(spans, text.Span{Text: v.Value, Style: st, Href: href})
 		case *document.LineBreak:
 			spans = append(spans, text.Span{Break: true, Style: st})
 		case *document.Image:
-			img, w, h, err := e.imageSize(v.Source, st, width)
+			p, err := e.imageSize(v, st, width)
 			if err != nil {
 				return err
 			}
 			id := len(objects) + 1
-			objects[id] = inlineObject{img, w, h}
-			spans = append(spans, text.Span{Object: id, Width: w, Height: h, Style: st})
+			objects[id] = p
+			spans = append(spans, text.Span{Object: id, Width: p.Width, Height: p.Height, Style: st, Href: href})
+		case *document.Link:
+			for _, c := range node.Children {
+				if err := visit(c, bg, v.Href); err != nil {
+					return err
+				}
+			}
 		case *document.Span, *document.SemanticInline:
 			for _, c := range node.Children {
-				if err := visit(c, bg); err != nil {
+				if err := visit(c, bg, href); err != nil {
 					return err
 				}
 			}
@@ -61,7 +64,7 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 		return nil
 	}
 	for _, c := range n.Children {
-		if err := visit(c, color.NRGBA{}); err != nil {
+		if err := visit(c, color.NRGBA{}, ""); err != nil {
 			return nil, err
 		}
 	}
@@ -98,7 +101,11 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 				advance := math.Abs(text.Points(r.Output.Advance))
 				if r.Object != 0 {
 					o := objects[r.Object]
-					b.boxes = append(b.boxes, Box{Kind: Image, Rect: Rect{X: left + (line.Height-o.w)/2, Y: y, W: o.w, H: o.h}, Image: o.img})
+					rect := o.Draw
+					rect.X += left + (line.Height-o.Width)/2
+					rect.Y += y
+					b.boxes = append(b.boxes, Box{Kind: Image, Rect: rect, Image: o.Image})
+					b.addLink(r.Href, rect)
 					continue
 				}
 				st := backgroundStyle(r.Style)
@@ -106,6 +113,7 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 					b.boxes = append(b.boxes, Box{Kind: Decoration, Rect: Rect{X: left, Y: y, W: line.Height, H: advance}, Style: st})
 				}
 				b.boxes = append(b.boxes, Box{Kind: GlyphRun, Rect: Rect{X: base + r.Style.BaselineShift, Y: y, W: line.Height, H: advance}, Style: r.Style, Run: &r})
+				b.addLink(r.Href, Rect{X: left, Y: y, W: line.Height, H: advance})
 			}
 		}
 		return []band{b}, nil
@@ -131,7 +139,11 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 			by -= r.Style.BaselineShift
 			if r.Object != 0 {
 				o := objects[r.Object]
-				b.boxes = append(b.boxes, Box{Kind: Image, Rect: Rect{X: x, Y: by - o.h, W: o.w, H: o.h}, Image: o.img})
+				rect := o.Draw
+				rect.X += x
+				rect.Y += by - o.Height
+				b.boxes = append(b.boxes, Box{Kind: Image, Rect: rect, Image: o.Image})
+				b.addLink(r.Href, rect)
 				continue
 			}
 			advance := math.Abs(text.Points(r.Output.Advance))
@@ -140,6 +152,7 @@ func (e *Engine) paragraph(n *document.Styled, width float64) ([]band, error) {
 				b.boxes = append(b.boxes, Box{Kind: Decoration, Rect: Rect{X: x, Y: math.Max(0, by-a), W: advance, H: math.Min(line.Height, a+d)}, Style: st})
 			}
 			b.boxes = append(b.boxes, Box{Kind: GlyphRun, Rect: Rect{X: x, Y: by, W: advance, H: line.Height}, Style: r.Style, Run: &r})
+			b.addLink(r.Href, Rect{X: x, Y: 0, W: advance, H: line.Height})
 		}
 		bands = append(bands, b)
 	}
@@ -186,4 +199,10 @@ func backgroundStyle(s style.Computed) style.Computed {
 		}
 	}
 	return s
+}
+
+func (b *band) addLink(href string, rect Rect) {
+	if href != "" && rect.W > 0 && rect.H > 0 {
+		b.boxes = append(b.boxes, Box{Kind: LinkRegion, Rect: rect, Href: href})
+	}
 }

@@ -61,6 +61,15 @@ return Document {
 
 更多示例见 [examples](examples/)，样式参考见 [Style API](libs/hanmo/style.md)。
 
+## Links and images
+
+```lua
+Paragraph { Link { href = "https://github.com/23jdd/Hanmo", Text("Hanmo") } }
+Image { src = "logo.svg", width = mm(35), height = mm(25), object_fit = ObjectFit.CONTAIN }
+```
+
+PDF、EPDF、SVG 支持可点击链接。Image 支持 SVG、WebP 输入、源像素裁剪和五种 `object_fit` 模式（SVG 图片会栅格化）。
+
 ## Export formats
 
 | Type | Extension | Description |

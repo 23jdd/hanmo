@@ -67,7 +67,7 @@ func ignoredDir(name string) bool {
 }
 func relevant(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".lua", ".png", ".jpg", ".jpeg", ".gif", ".ttf", ".otf", ".ttc", ".json", ".csv", ".tsv", ".txt", ".md", ".xml", ".yaml", ".yml", ".toml", ".svg":
+	case ".lua", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".ttf", ".otf", ".ttc", ".json", ".csv", ".tsv", ".txt", ".md", ".xml", ".yaml", ".yml", ".toml", ".svg":
 		return true
 	}
 	return false

@@ -5,6 +5,7 @@ package style
 // An unset property is not a computed default. Inheritance and computed
 // styles will be resolved later by the style engine.
 type Style struct {
+	ObjectFit                                                                                                            string
 	FontFamily                                                                                                           string
 	FontSize                                                                                                             Length
 	FontWeight                                                                                                           string

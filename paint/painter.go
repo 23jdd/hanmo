@@ -81,6 +81,13 @@ func (p *Painter) Build(result layout.Result) (DisplayList, error) {
 				r.DrawPath(path, b)
 			case layout.Image:
 				r.DrawImage(box.Image, rect)
+			case layout.LinkRegion:
+				// Clip the clickable rectangle to the physical page.
+				x, y := max(0, rect.X), max(0, rect.Y)
+				w, h := min(page.Width, rect.X+rect.W)-x, min(page.Height, rect.Y+rect.H)-y
+				if w > 0 && h > 0 {
+					r.Page.Links = append(r.Page.Links, LinkRegion{Rect: Rect{X: x, Y: y, W: w, H: h}, Href: box.Href})
+				}
 			case layout.GlyphRun:
 				if box.Run == nil {
 					return list, fmt.Errorf("missing shaped glyph run")

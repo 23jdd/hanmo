@@ -18,7 +18,7 @@ func TestLuaEnums(t *testing.T) {
 		assert(h.TextAlign.CENTER == "center" and FontWeight.BOLD == 700 and Color.RED == "#FF0000")
 		local doc = { page = { size = PageSize.A4 } }
 		local styles = {
-			text_align = TextAlign, align_items = AlignItems, align_self = AlignSelf,
+			text_align = TextAlign, align_items = AlignItems, align_self = AlignSelf, object_fit = ObjectFit,
 			vertical_align = VerticalAlign, direction = Direction, writing_mode = WritingMode,
 			white_space = WhiteSpace, word_break = WordBreak, hyphenation = Hyphenation,
 			overflow_wrap = OverflowWrap, text_overflow = TextOverflow, text_transform = TextTransform,

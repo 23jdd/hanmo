@@ -31,6 +31,9 @@ func resolve(n Node, parent style.Computed) (*Styled, error) {
 		defaults.Padding = style.UniformInsets(style.Points(4))
 		defaults.BorderWidth = style.Points(.5)
 		defaults.BorderColor = "#b6bdc6"
+	case *Link:
+		defaults.Color = "#2563eb"
+		defaults.TextDecoration = "underline"
 	case *SemanticInline:
 		switch v.Type {
 		case KindIns:

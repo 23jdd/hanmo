@@ -16,7 +16,7 @@ func (r *Runtime) registerDocumentAPI() {
 	module := L.NewTable()
 	for _, kind := range []document.Kind{
 		document.KindDocument, document.KindBlock, document.KindParagraph,
-		document.KindText, document.KindSpan, document.KindImage,
+		document.KindText, document.KindSpan, document.KindImage, document.KindLink,
 		document.KindHeading, document.KindLineBreak,
 		document.KindRow, document.KindColumn, document.KindPageBreak, document.KindShape, document.KindDivider,
 		document.KindTable, document.KindTableRow, document.KindTableCell, document.KindGrid,
@@ -143,7 +143,8 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	}
 
 	var page = document.A4()
-	var text, src, alt string
+	var text, src, alt, href string
+	var crop *document.ImageCrop
 	level := 1
 	columns := 2
 	rowSpan, colSpan := 1, 1
@@ -184,6 +185,10 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 				text, parseErr = stringValue(value, name)
 			case kind == document.KindImage && name == "src":
 				src, parseErr = stringValue(value, name)
+			case kind == document.KindLink && name == "href":
+				href, parseErr = stringValue(value, name)
+			case kind == document.KindImage && name == "crop":
+				crop, parseErr = parseImageCrop(value)
 			case kind == document.KindImage && name == "alt":
 				alt, parseErr = stringValue(value, name)
 			case kind == document.KindHeading && name == "level":
@@ -246,6 +251,11 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 		return &document.Paragraph{Base: base, Content: content}, nil
 	case document.KindHeading:
 		return &document.Heading{Base: base, Level: level, Content: content}, nil
+	case document.KindLink:
+		if len(content) == 0 {
+			content = []document.Node{&document.Text{Value: href}}
+		}
+		return &document.Link{Base: base, Href: href, Content: content}, nil
 	case document.KindSpan:
 		return &document.Span{Base: base, Content: content}, nil
 	case document.KindRow:
@@ -274,7 +284,7 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	case document.KindText:
 		return &document.Text{Base: base, Value: text}, nil
 	case document.KindImage:
-		return &document.Image{Base: base, Source: src, Alt: alt}, nil
+		return &document.Image{Base: base, Source: src, Alt: alt, Crop: crop}, nil
 	case document.KindLineBreak:
 		return &document.LineBreak{Base: base}, nil
 	case document.KindPageBreak:
@@ -410,6 +420,8 @@ func setStyle(s *style.Style, name string, value lua.LValue) error {
 		s.AlignItems, err = stringValue(value, name)
 	case "align_self":
 		s.AlignSelf, err = stringValue(value, name)
+	case "object_fit":
+		s.ObjectFit, err = stringValue(value, name)
 	case "width":
 		s.Width, err = lengthValue(value)
 	case "height":
@@ -478,4 +490,25 @@ func parsePage(value lua.LValue) (document.PageConfig, error) {
 		}
 	})
 	return page, err
+}
+
+func parseImageCrop(value lua.LValue) (*document.ImageCrop, error) {
+	table, ok := value.(*lua.LTable)
+	if !ok {
+		return nil, fmt.Errorf("crop must be a table")
+	}
+	crop := &document.ImageCrop{}
+	fields := map[string]*float64{"x": &crop.X, "y": &crop.Y, "width": &crop.Width, "height": &crop.Height}
+	var err error
+	table.ForEach(func(k, v lua.LValue) {
+		name, ok := k.(lua.LString)
+		dst := fields[string(name)]
+		n, numeric := v.(lua.LNumber)
+		if !ok || dst == nil || !numeric {
+			err = fmt.Errorf("crop accepts only numeric x, y, width and height")
+			return
+		}
+		*dst = float64(n)
+	})
+	return crop, err
 }

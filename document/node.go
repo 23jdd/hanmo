@@ -11,6 +11,7 @@ const (
 	KindParagraph Kind = "Paragraph"
 	KindText      Kind = "Text"
 	KindSpan      Kind = "Span"
+	KindLink      Kind = "Link"
 	KindImage     Kind = "Image"
 	KindHeading   Kind = "Heading"
 	KindLineBreak Kind = "LineBreak"
@@ -102,12 +103,25 @@ func IsSemanticInline(k Kind) bool {
 	return false
 }
 
+type Link struct {
+	Base
+	Href    string
+	Content []Node
+}
+
+func (*Link) Kind() Kind         { return KindLink }
+func (l *Link) Children() []Node { return l.Content }
+
+// ImageCrop identifies a rectangle in source pixels, before object fitting.
+type ImageCrop struct{ X, Y, Width, Height float64 }
+
 // Image may participate in either block or inline layout.
 // Source identifies the resource; no I/O happens while constructing a node.
 type Image struct {
 	Base
 	Source string
 	Alt    string
+	Crop   *ImageCrop
 }
 
 func (*Image) Kind() Kind { return KindImage }

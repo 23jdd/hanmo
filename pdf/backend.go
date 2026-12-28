@@ -201,7 +201,17 @@ func write(w io.Writer, list paint.DisplayList, searchable bool) error {
 			return err
 		}
 		contents := o.add(s)
-		pageID := o.add([]byte(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources << /XObject << %s >> /ExtGState << %s >> /Shading << %s >> %s >> /Contents %d 0 R >>", pages, num(page.Width), num(page.Height), images.String(), ext.String(), shades.String(), fonts, contents)))
+		var annotations strings.Builder
+		if len(page.Links) > 0 {
+			annotations.WriteString("/Annots [")
+			for _, link := range page.Links {
+				r := link.Rect
+				id := o.add([]byte(fmt.Sprintf("<< /Type /Annot /Subtype /Link /Rect [%s %s %s %s] /Border [0 0 0] /A << /S /URI /URI <%X> >> >>", num(r.X), num(page.Height-r.Y-r.H), num(r.X+r.W), num(page.Height-r.Y), []byte(link.Href))))
+				fmt.Fprintf(&annotations, "%d 0 R ", id)
+			}
+			annotations.WriteString("]")
+		}
+		pageID := o.add([]byte(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources << /XObject << %s >> /ExtGState << %s >> /Shading << %s >> %s >> /Contents %d 0 R %s >>", pages, num(page.Width), num(page.Height), images.String(), ext.String(), shades.String(), fonts, contents, annotations.String())))
 		pageIDs = append(pageIDs, fmt.Sprintf("%d 0 R", pageID))
 	}
 	o.set(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R >>", pages))

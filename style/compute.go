@@ -14,6 +14,7 @@ func (e Edges) Vertical() float64   { return e.Top + e.Bottom }
 
 // Computed values use document points, with dimensions separate from auto.
 type Computed struct {
+	ObjectFit                                    string
 	FontFamily, FontWeight, FontStyle, TextAlign string
 	FontSize, LineHeight                         float64
 	Color, Background, BorderColor               color.NRGBA
@@ -29,13 +30,13 @@ type Computed struct {
 }
 
 func Default() Computed {
-	return Computed{FontFamily: "sans-serif", FontWeight: "normal", FontStyle: "normal", TextAlign: "left", AlignItems: "start", AlignSelf: "auto", FontSize: 12, RootFontSize: 12, Color: color.NRGBA{A: 255}, BorderColor: color.NRGBA{A: 255}, Typography: defaultTypography()}
+	return Computed{ObjectFit: "fill", FontFamily: "sans-serif", FontWeight: "normal", FontStyle: "normal", TextAlign: "left", AlignItems: "start", AlignSelf: "auto", FontSize: 12, RootFontSize: 12, Color: color.NRGBA{A: 255}, BorderColor: color.NRGBA{A: 255}, Typography: defaultTypography()}
 }
 
 // Resolve inherits text properties only. A default style may be applied before
 // the specified style to represent semantic defaults such as headings.
 func Resolve(parent Computed, defaults, specified Style) (Computed, error) {
-	c := Computed{FontFamily: parent.FontFamily, FontWeight: parent.FontWeight, FontStyle: parent.FontStyle, TextAlign: parent.TextAlign, FontSize: parent.FontSize, LineHeight: parent.LineHeight, Color: parent.Color, BorderColor: parent.Color, Typography: parent.Typography, RootFontSize: parent.RootFontSize}
+	c := Computed{ObjectFit: "fill", FontFamily: parent.FontFamily, FontWeight: parent.FontWeight, FontStyle: parent.FontStyle, TextAlign: parent.TextAlign, FontSize: parent.FontSize, LineHeight: parent.LineHeight, Color: parent.Color, BorderColor: parent.Color, Typography: parent.Typography, RootFontSize: parent.RootFontSize}
 	// Paragraph-only properties and the inline alignment mode do not leak
 	// into a new paragraph or nested layout box.
 	c.TextIndent, c.ParagraphSpacing, c.MaxLines = 0, 0, 0
@@ -57,6 +58,14 @@ func Resolve(parent Computed, defaults, specified Style) (Computed, error) {
 }
 
 func apply(c *Computed, s Style) error {
+	if s.ObjectFit != "" {
+		switch s.ObjectFit {
+		case "fill", "contain", "cover", "none", "scale-down":
+			c.ObjectFit = s.ObjectFit
+		default:
+			return fmt.Errorf("invalid object_fit %q", s.ObjectFit)
+		}
+	}
 	if s.FontFamily != "" {
 		c.FontFamily = s.FontFamily
 	}

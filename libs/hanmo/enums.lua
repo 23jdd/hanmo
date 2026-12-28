@@ -230,6 +230,15 @@ ShapeType = { RECT = "rect", ELLIPSE = "ellipse", LINE = "line", PATH = "path" }
 --- ```
 PathCommand = { MOVE_TO = "M", LINE_TO = "L", QUAD_TO = "Q", CUBIC_TO = "C", CLOSE = "Z" }
 
+--- # ObjectFit
+--- 图片适配目标尺寸。FILL 拉伸（默认），CONTAIN 等比完整显示，
+--- COVER 等比填满并居中裁剪，NONE 原始大小，SCALE_DOWN 只缩小不放大。
+--- ## Example
+--- ```lua
+--- Image { src = "photo.webp", width = pt(100), height = pt(60), object_fit = ObjectFit.COVER }
+--- ```
+ObjectFit = { FILL = "fill", CONTAIN = "contain", COVER = "cover", NONE = "none", SCALE_DOWN = "scale-down" }
+
 --- # Color
 --- 常用颜色常量，值为十六进制颜色字符串。适用于 color、background、border_color、
 --- decoration_color、text_shadow、text_stroke 和 text_fill 等。透明使用 #RRGGBBAA。
@@ -259,5 +268,5 @@ return {
     FontFamily = FontFamily, FontWeight = FontWeight, FontStyle = FontStyle, FontStretch = FontStretch,
     FontVariant = FontVariant, FontKerning = FontKerning, TextDecoration = TextDecoration, DecorationStyle = DecorationStyle,
     GradientDirection = GradientDirection, FontFeature = FontFeature, FontVariation = FontVariation,
-    PageSize = PageSize, ShapeType = ShapeType, PathCommand = PathCommand, Color = Color,
+    PageSize = PageSize, ShapeType = ShapeType, PathCommand = PathCommand, Color = Color, ObjectFit = ObjectFit,
 }

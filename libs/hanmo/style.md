@@ -66,6 +66,7 @@ globally and through `local h = require("hanmo")`. Constants live in
 | Property | Enum table | Default |
 | --- | --- | --- |
 | text_align | TextAlign | LEFT |
+| object_fit | ObjectFit | FILL |
 | align_items | AlignItems | START |
 | align_self | AlignSelf | AUTO |
 | vertical_align | VerticalAlign | BASELINE |
@@ -218,4 +219,20 @@ return Document {
         }
     }
 }
+```
+
+## Images and links
+
+- Image accepts local SVG and WebP in addition to PNG, JPEG, GIF, BMP and TIFF.
+- SVG is rasterized; its supported static drawing features are those of oksvg.
+- Crop is a source-pixel rectangle applied before fitting.
+- ObjectFit controls the drawing within the image viewport: FILL, CONTAIN,
+  COVER, NONE and SCALE_DOWN. All modes are centered; only FILL distorts aspect ratio.
+- Link is an inline container with an absolute URL; PDF, EPDF and SVG preserve
+  clickable regions across line breaks and pages. Raster output is not interactive.
+
+```lua
+Paragraph { Link { href = "https://example.com", Text("Website") } }
+Image { src = "photo.webp", crop = { x = 0, y = 0, width = 120, height = 80 },
+        width = pt(80), height = pt(80), object_fit = ObjectFit.COVER }
 ```

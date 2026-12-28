@@ -3,8 +3,10 @@ package document
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"reflect"
 	"strings"
+	"unicode"
 
 	"github.com/23jdd/Hanmo/style"
 )
@@ -15,10 +17,10 @@ func Validate(root *Document) error {
 	if root == nil {
 		return fmt.Errorf("Document: nil root")
 	}
-	return validate(root, "Document", make(map[uintptr]bool))
+	return validate(root, "Document", make(map[uintptr]bool), false)
 }
 
-func validate(node Node, path string, ancestors map[uintptr]bool) error {
+func validate(node Node, path string, ancestors map[uintptr]bool, inLink bool) error {
 	if node == nil {
 		return fmt.Errorf("%s: nil node", path)
 	}
@@ -51,7 +53,28 @@ func validate(node Node, path string, ancestors map[uintptr]bool) error {
 		if n.Level < 1 || n.Level > 6 {
 			return fmt.Errorf("%s: heading level must be between 1 and 6", path)
 		}
+	case *Link:
+		if inLink {
+			return fmt.Errorf("%s: nested Link is not allowed", path)
+		}
+		inLink = true
+		u, err := url.Parse(n.Href)
+		if err != nil || strings.IndexFunc(n.Href, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 ||
+			!((u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" ||
+				(u.Scheme == "mailto" || u.Scheme == "tel") && (u.Opaque != "" || u.Path != "")) {
+			return fmt.Errorf("%s: Link href must be an absolute http, https, mailto or tel URL", path)
+		}
 	case *Image:
+		if c := n.Crop; c != nil {
+			for _, v := range []float64{c.X, c.Y, c.Width, c.Height} {
+				if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+					return fmt.Errorf("%s: invalid image crop", path)
+				}
+			}
+			if c.Width <= 0 || c.Height <= 0 {
+				return fmt.Errorf("%s: crop width and height must be positive", path)
+			}
+		}
 		if strings.TrimSpace(n.Source) == "" {
 			return fmt.Errorf("%s: image source is required", path)
 		}
@@ -113,7 +136,7 @@ func validate(node Node, path string, ancestors map[uintptr]bool) error {
 			}
 			regions[child.Kind()] = true
 		}
-		if err := validate(child, childPath, ancestors); err != nil {
+		if err := validate(child, childPath, ancestors, inLink); err != nil {
 			return err
 		}
 	}
@@ -146,12 +169,12 @@ func allows(parent, child Kind) bool {
 		return child == KindTableRow
 	case KindTableRow:
 		return child == KindTableCell
-	case KindParagraph, KindHeading, KindSpan, KindIns, KindDel, KindEm, KindStrong, KindMark, KindSub, KindSup, KindCode:
+	case KindParagraph, KindHeading, KindSpan, KindLink, KindIns, KindDel, KindEm, KindStrong, KindMark, KindSub, KindSup, KindCode:
 		if IsSemanticInline(child) {
 			return true
 		}
 		switch child {
-		case KindText, KindSpan, KindImage, KindLineBreak:
+		case KindText, KindSpan, KindImage, KindLineBreak, KindLink:
 			return true
 		}
 	}

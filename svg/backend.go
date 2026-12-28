@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"github.com/23jdd/Hanmo/paint"
+	"html"
 	"image/color"
 	"image/png"
 	"io"
@@ -62,6 +63,10 @@ func Write(w io.Writer, page paint.Page) error {
 			r := c.Rect
 			fmt.Fprintf(&b, "<image x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64,%s\"/>\n", number(r.X), number(r.Y), number(r.W), number(r.H), base64.StdEncoding.EncodeToString(img.Bytes()))
 		}
+	}
+	for _, link := range page.Links {
+		r := link.Rect
+		fmt.Fprintf(&b, "<a xlink:href=\"%s\"><rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" fill=\"transparent\" pointer-events=\"all\"/></a>\n", html.EscapeString(link.Href), number(r.X), number(r.Y), number(r.W), number(r.H))
 	}
 	b.WriteString("</svg>\n")
 	_, err := w.Write(b.Bytes())

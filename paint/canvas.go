@@ -27,7 +27,13 @@ type Page struct {
 	// Text holds semantic character clusters at their shaped positions.
 	// It is intentionally separate from drawing commands: vector and raster
 	// backends retain identical appearance, while searchable PDF can use it.
-	Text []TextCluster
+	Text  []TextCluster
+	Links []LinkRegion
+}
+
+type LinkRegion struct {
+	Rect Rect
+	Href string
 }
 
 type TextCluster struct {

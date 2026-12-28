@@ -111,6 +111,7 @@ func (e *Engine) query(s style.Computed) {
 // Span is text with its computed style or one inline attachment represented
 // as a U+FFFC glyph with the supplied advance and baseline-aligned height.
 type Span struct {
+	Href          string
 	Text          string
 	Style         style.Computed
 	Object        int // zero is not an attachment
@@ -118,6 +119,7 @@ type Span struct {
 	Break         bool
 }
 type Run struct {
+	Href   string
 	Output shaping.Output
 	Style  style.Computed
 	Object int
@@ -342,7 +344,7 @@ func (e *Engine) wrapGroup(spans []Span, width float64, base style.Computed, ind
 			if len(o.Glyphs) == 0 {
 				continue
 			}
-			line.Runs = append(line.Runs, Run{Output: o, Style: s.Style, Object: s.Object, X: line.Width, Source: runes})
+			line.Runs = append(line.Runs, Run{Href: s.Href, Output: o, Style: s.Style, Object: s.Object, X: line.Width, Source: runes})
 			line.Width += math.Abs(Points(o.Advance))
 			shift := s.Style.BaselineShift
 			line.Ascent = math.Max(line.Ascent, math.Max(Points(o.LineBounds.Ascent), Points(o.GlyphBounds.Ascent))+shift)
@@ -363,6 +365,11 @@ func (e *Engine) wrapGroup(spans []Span, width float64, base style.Computed, ind
 				s = line.Runs[len(line.Runs)-1].Style
 			}
 			r := e.shortRuns("-", s, dir)
+			if len(line.Runs) > 0 {
+				for i := range r {
+					r[i].Href = line.Runs[len(line.Runs)-1].Href
+				}
+			}
 			line.Runs = append(line.Runs, r...)
 			line.reposition()
 		}

@@ -78,35 +78,55 @@ function Span(options)
     return unavailable()
 end
 
---- # Image
+--- # Link
 ---
---- 图片叶节点，可作为块级元素或段落中的行内图片使用。
----
---- **Options**
----
---- - `src`: 必填，本地 PNG/JPEG/GIF 图片路径，相对于文档解析。
---- - `alt`: 可选的替代文本，目前只作为节点数据保存。
---- - `width`、`height`: 目标尺寸；只指定一个维度时保留宽高比。
----   图片超过可用宽度时会缩小。
----
---- **Returns:** Image node。
----
---- **尺寸与位置**
---- - `src` 必须是非空路径，支持绝对路径与相对文档目录的本地路径。最大图片像素数为 5000 万。
---- - 未指定尺寸时按 96px/inch 换算为 pt；仅指定 width 或 height 保持比例，两个维度同时指定时允许改变比例。
---- - 当图片宽于可用空间时按比例缩小。块级使用时支持 margin、padding、border、background；行内使用时按图片尺寸参与当前行，支持 VerticalAlign。
---- - `alt` 目前只保存为节点数据，不产生可访问文本标签。Canvas 中可使用 left/top 定位。
+--- 行内超链接。默认蓝色、下划线，可覆盖 color、text_decoration 等文本样式。
+--- - href: 必填，绝对 http、https、mailto 或 tel 地址。
+--- - 子节点：Text、Span、语义文本、Image、LineBreak；不允许嵌套 Link。
+--- - 不指定子节点时，直接显示 href。支持换行与分页后的点击区域。
+--- - PDF、EPDF、SVG 可点击；光栅图片和屏幕预览仅显示链接样式。
 ---
 --- ## Example
 ---
 --- ```lua
---- Image { src = "logo.png", width = mm(30), alt = "Logo" }
----
 --- Paragraph {
----     Text("图标 "),
----     Image { src = "logo.png", width = pt(12) },
----     Text(" 行内显示")
+---     Link { href = "https://example.com", Text("Visit website") },
+---     Link { href = "mailto:hello@example.com", color = Color.TEAL, Text("Email") },
 --- }
+--- ```
+function Link(options)
+    return unavailable()
+end
+
+--- # Image
+---
+--- 图片叶节点，可作为块级元素或段落中的行内元素。
+---
+--- **Options**
+---
+--- - src: 必填，本地 PNG、JPEG、GIF、BMP、TIFF、WebP 或 SVG 路径。
+---   相对路径以入口 Lua 文件目录为基准。SVG 会栅格化，支持常见矢量路径、
+---   基本图形、填充与渐变，不支持完整浏览器 SVG 功能；WebP/GIF 只读取静态图像。
+--- - alt: 可选替代文本，目前仅保留在文档树中。
+--- - width / height: 目标尺寸；只指定一个时保持自然宽高比。
+--- - crop: { x, y, width, height }，源图像像素矩形（SVG 使用自然逻辑像素）。
+---   x、y 默认 0；宽高必填且大于 0，裁剪范围不可超出图片边界。
+---   裁剪发生在 object_fit 之前。
+--- - object_fit: ObjectFit.FILL（默认拉伸）、CONTAIN（完整显示）、
+---   COVER（填满并居中裁剪）、NONE（原始大小，超出时裁剪）、
+---   SCALE_DOWN（仅在过大时缩小）。非继承属性，可写入 style 表。
+--- - 适配均居中；目标尺寸默认按 96px/inch 换算为 pt。
+--- - 块级图片支持 margin、padding、border 和 background；
+---   行内图片支持 vertical_align，Canvas 内支持 left/top。
+---
+--- ## Example
+---
+--- ```lua
+--- Image { src = "logo.svg", width = mm(30), height = mm(20),
+---         object_fit = ObjectFit.CONTAIN, alt = "Logo" }
+--- Image { src = "photo.webp", crop = { x = 20, y = 10, width = 100, height = 80 },
+---         width = pt(90), height = pt(90), object_fit = ObjectFit.COVER }
+--- Paragraph { Text("Icon "), Image { src = "logo.svg", width = pt(12) } }
 --- ```
 function Image(options)
     return unavailable()
@@ -285,6 +305,7 @@ return {
     Text = Text,
     Span = Span,
     Image = Image,
+    Link = Link,
     LineBreak = LineBreak,
     Ins = Ins,
     Del = Del,

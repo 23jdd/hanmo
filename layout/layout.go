@@ -4,12 +4,8 @@ package layout
 import (
 	"fmt"
 	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
+
 	"math"
-	"os"
-	"path/filepath"
 
 	"github.com/23jdd/Hanmo/document"
 	"github.com/23jdd/Hanmo/style"
@@ -24,6 +20,7 @@ const (
 	GlyphRun
 	Image
 	Shape
+	LinkRegion
 )
 
 // Box is positioned layout data in points, with a top-left origin.
@@ -34,6 +31,7 @@ type Box struct {
 	Style                   style.Computed
 	Run                     *text.Run
 	Image                   image.Image
+	Href                    string
 	Shape                   string
 	Path                    []document.PathSegment
 	BorderTop, BorderBottom bool
@@ -46,12 +44,12 @@ type Result struct{ Pages []Page }
 type Engine struct {
 	Text       *text.Engine
 	BaseDir    string
-	images     map[string]image.Image
+	images     map[string]imageResource
 	bodyHeight float64
 }
 
 func New(t *text.Engine, baseDir string) *Engine {
-	return &Engine{Text: t, BaseDir: baseDir, images: make(map[string]image.Image)}
+	return &Engine{Text: t, BaseDir: baseDir, images: make(map[string]imageResource)}
 }
 
 // band is a vertically indivisible fragment (line, grid row, image, etc.).
@@ -242,8 +240,7 @@ func (e *Engine) measureIn(n *document.Styled, available, referenceHeight float6
 		bs, err = e.paragraph(n, inner)
 		s.Margin.Bottom += s.ParagraphSpacing
 	case *document.Image:
-		var img image.Image
-		var iw, ih float64
+		var p imagePlacement
 		imageStyle := s
 		if s.HasWidth {
 			imageStyle.Width = inner
@@ -251,9 +248,9 @@ func (e *Engine) measureIn(n *document.Styled, available, referenceHeight float6
 		if s.HasHeight {
 			imageStyle.Height = math.Max(0, s.Height-s.Padding.Vertical()-2*s.BorderWidth)
 		}
-		img, iw, ih, err = e.imageSize(v.Source, imageStyle, inner)
+		p, err = e.imageSize(v, imageStyle, inner)
 		if err == nil {
-			bs = []band{{height: ih, boxes: []Box{{Kind: Image, Rect: Rect{W: iw, H: ih}, Image: img}}}}
+			bs = []band{{height: p.Height, boxes: []Box{{Kind: Image, Rect: p.Draw, Image: p.Image}}}}
 		}
 	case *document.Shape:
 		sw, sh := inner, 48.0
@@ -440,53 +437,4 @@ func (e *Engine) row(nodes []*document.Styled, width, gap float64, columns int) 
 		x += tracks[i] + gap
 	}
 	return out, nil
-}
-
-func (e *Engine) imageSize(src string, s style.Computed, available float64) (image.Image, float64, float64, error) {
-	path := src
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(e.BaseDir, path)
-	}
-	path = filepath.Clean(path)
-	img := e.images[path]
-	if img == nil {
-		f, err := os.Open(path)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		defer f.Close()
-		config, _, err := image.DecodeConfig(f)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		if config.Width <= 0 || config.Height <= 0 || int64(config.Width)*int64(config.Height) > 50_000_000 {
-			return nil, 0, 0, fmt.Errorf("image dimensions exceed limit")
-		}
-		if _, err = f.Seek(0, 0); err != nil {
-			return nil, 0, 0, err
-		}
-		img, _, err = image.Decode(f)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		e.images[path] = img
-	}
-	bounds := img.Bounds()
-	w, h := float64(bounds.Dx())*.75, float64(bounds.Dy())*.75
-	if s.HasWidth {
-		nw := math.Min(s.Width, available)
-		h *= nw / w
-		w = nw
-	}
-	if s.HasHeight {
-		if !s.HasWidth {
-			w *= s.Height / h
-		}
-		h = s.Height
-	}
-	if w > available {
-		h *= available / w
-		w = available
-	}
-	return img, w, h, nil
 }
