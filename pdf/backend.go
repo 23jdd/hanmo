@@ -45,6 +45,16 @@ func rgb(c color.NRGBA) string {
 	return num(float64(c.R)/255) + " " + num(float64(c.G)/255) + " " + num(float64(c.B)/255)
 }
 func point(p paint.Point) string { return num(p.X) + " " + num(p.Y) }
+
+func gradientObject(o *objects, g *paint.LinearGradient) int {
+	kind := 2
+	coords := point(g.Start) + " " + point(g.End)
+	if g.Radius > 0 {
+		kind = 3
+		coords = point(g.Start) + " 0 " + point(g.Start) + " " + num(g.Radius)
+	}
+	return o.add([]byte(fmt.Sprintf("<< /ShadingType %d /ColorSpace /DeviceRGB /Coords [%s] /Function << /FunctionType 2 /Domain [0 1] /C0 [%s] /C1 [%s] /N 1 >> /Extend [true true] >>", kind, coords, rgb(g.From), rgb(g.To))))
+}
 func path(b *bytes.Buffer, p paint.Path) {
 	var cur, start paint.Point
 	for _, s := range p.Segments {
@@ -170,6 +180,9 @@ func write(w io.Writer, list paint.DisplayList, searchable, nativeText, embedFon
 					continue
 				}
 				content.WriteString("q\n")
+				if clip := b.Clip; clip != nil {
+					fmt.Fprintf(&content, "%s %s %s %s re W n\n", num(clip.X), num(clip.Y), num(clip.W), num(clip.H))
+				}
 				key := alphaKey{b.Fill.A, b.Stroke.A}
 				id := states[key]
 				if id == 0 {
@@ -185,14 +198,34 @@ func write(w io.Writer, list paint.DisplayList, searchable, nativeText, embedFon
 					fmt.Fprintf(&content, "%s rg\n", rgb(b.Fill))
 				}
 				if stroke {
-					fmt.Fprintf(&content, "%s RG\n%s w 1 J 1 j\n", rgb(b.Stroke), num(b.StrokeWidth))
+					cap, join := 1, 1
+					switch b.LineCap {
+					case "butt":
+						cap = 0
+					case "square":
+						cap = 2
+					}
+					switch b.LineJoin {
+					case "miter":
+						join = 0
+					case "bevel":
+						join = 2
+					}
+					fmt.Fprintf(&content, "%s RG\n%s w %d J %d j\n", rgb(b.Stroke), num(b.StrokeWidth), cap, join)
+					if len(b.Dash) > 0 {
+						content.WriteString("[")
+						for _, v := range b.Dash {
+							fmt.Fprintf(&content, "%s ", num(v))
+						}
+						content.WriteString("] 0 d\n")
+					}
 				}
 				if isText {
 					// TrueType text can itself establish the gradient clip.
 					// Type 3 uses the first stop, as text clipping is not
 					// supported consistently for Type 3 fonts.
 					if g := b.Gradient; g != nil && fill && native.fonts[c.Native.Face].descriptor != 0 {
-						sh := o.add([]byte(fmt.Sprintf("<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [%s %s] /Function << /FunctionType 2 /Domain [0 1] /C0 [%s] /C1 [%s] /N 1 >> /Extend [true true] >>", point(g.Start), point(g.End), rgb(g.From), rgb(g.To))))
+						sh := gradientObject(&o, g)
 						fmt.Fprintf(&shades, "/Sh%d %d 0 R ", sh, sh)
 						native.writeRun(&content, c.Native, nativeUsed, 7)
 						fmt.Fprintf(&content, "/Sh%d sh\n", sh)
@@ -203,10 +236,16 @@ func write(w io.Writer, list paint.DisplayList, searchable, nativeText, embedFon
 					continue
 				}
 				if g := b.Gradient; g != nil && fill {
-					sh := o.add([]byte(fmt.Sprintf("<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [%s %s] /Function << /FunctionType 2 /Domain [0 1] /C0 [%s] /C1 [%s] /N 1 >> /Extend [true true] >>", point(g.Start), point(g.End), rgb(g.From), rgb(g.To))))
+					sh := gradientObject(&o, g)
 					fmt.Fprintf(&shades, "/Sh%d %d 0 R ", sh, sh)
+					content.WriteString("q\n")
 					path(&content, c.Path)
 					fmt.Fprintf(&content, "W n\n/Sh%d sh\n", sh)
+					content.WriteString("Q\n")
+					if stroke {
+						path(&content, c.Path)
+						content.WriteString("S\n")
+					}
 					content.WriteString("Q\n")
 					continue
 				}

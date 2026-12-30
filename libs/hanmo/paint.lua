@@ -14,6 +14,21 @@ end
 ---
 --- **Options**
 ---
+--- - 新增 `rounded_rect`、`circle`、`polygon`、`arc`、`sector`、
+---   `arrow`、`star`、`ring`，统一使用 ShapeType 枚举。
+--- - `fill` 为颜色、"none" 或渐变表
+---   `{ type = "linear" / "radial", from = Color.WHITE, to = Color.BLUE, direction = "horizontal" / "vertical" / "diagonal" }`。
+--- - `stroke`（颜色或 "none"）、`stroke_width`（长度）、`stroke_dash`（正绝对长度数组）、
+---   `line_cap`（butt/round/square）、`line_join`（miter/round/bevel）。默认沿用 color。
+--- - `border_radius` 或 `radius`：圆角半径；rounded_rect 默认 8pt。
+--- - `points`：polygon 的局部坐标数组，例如 {{0, 0}, {80, 0}, {40, 60}}；
+---   未设置时使用 `sides`（默认 5）生成正多边形。star 使用 sides 和 inner_radius。
+--- - `start_angle`（0° 指向右）、`sweep_angle`（顺时针，负值逆时针），
+---   arc/sector 默认 90°，ring 默认 360°；`inner_radius` 为 0..1 的内半径比例（不含 1）。
+--- - `rotate`：角度；`scale`：数值或 {x,y}；`transform_origin`：{0..1,0..1}，默认中心。
+---   变换只影响绘制，不改变布局尺寸和描边宽度。
+--- - `clip = true`：裁剪超出原图形内容盒的绘制；`z_index`：Canvas 子元素绘制顺序。
+--- - PDF/SVG 支持 miter，光栅使用 bevel 近似；径向渐变为圆形，PDF 渐变使用首个色标透明度。
 --- - `type`: `"rect"`（默认）、`"ellipse"`、`"line"`、`"path"`。
 --- - `width`、`height`: 图形尺寸。
 --- - `color`: 填充色；line 使用此颜色描边。
@@ -55,6 +70,42 @@ end
 --- }
 --- ```
 function Shape(options)
+    return unavailable()
+end
+
+--- # Chart
+---
+--- 块级矢量图表，标签和图例通过文本排版引擎绘制，支持 PDF、SVG、PNG 及 Preview。
+---
+--- **Options**
+---
+--- - `type`: ChartType.BAR（默认）、LINE、PIE、DONUT。
+--- - `title`: 可选标题；`labels`: 1..100 个分类名称。
+--- - `values`: 单数据系列数值数组；长度必须等于 labels。
+--- - `series`: 多系列数组，每项为 { name = "Series", values = {...}, color = Color.BLUE }。
+---   values 与 series 互斥；饼图和环形图只接受一个系列，值非负且总和为正。
+--- - `colors`: 调色板，颜色会循环使用；series.color 可覆盖系列颜色。
+--- - `show_legend`: 是否显示图例；默认饼图/环形图、多系列及命名系列显示。
+--- - `show_values`: 是否显示数值或饼图图例百分比，默认 false。
+--- - `width` 默认填满可用宽度，`height` 默认 180pt；整体不可跨页拆分。
+---   分类较多时自动减少横轴标签或截断文本；图例过多时需增高或关闭图例。
+---
+--- **Returns:** Chart node.
+---
+--- ## Example
+---
+--- ```lua
+--- Chart {
+---     type = ChartType.BAR, title = "Monthly output",
+---     height = mm(65), labels = {"Jan", "Feb", "Mar"},
+---     series = {
+---         { name = "2025", values = {12, 18, 16}, color = Color.BLUE },
+---         { name = "2026", values = {15, 20, 24}, color = Color.TEAL }
+---     },
+---     show_values = true
+--- }
+--- ```
+function Chart(options)
     return unavailable()
 end
 
@@ -101,5 +152,6 @@ end
 
 return {
     Shape = Shape,
+    Chart = Chart,
     Canvas = Canvas,
 }

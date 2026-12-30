@@ -7,6 +7,7 @@ const (
 	KindColumn    Kind = "Column"
 	KindPageBreak Kind = "PageBreak"
 	KindShape     Kind = "Shape"
+	KindChart     Kind = "Chart"
 	KindDivider   Kind = "Divider"
 	KindTable     Kind = "Table"
 	KindTableRow  Kind = "TableRow"
@@ -41,8 +42,9 @@ func (*PageBreak) Kind() Kind { return KindPageBreak }
 // set left/top positions, otherwise a shape participates in normal block flow.
 type Shape struct {
 	Base
-	Type string
-	Path []PathSegment
+	Type    string
+	Path    []PathSegment
+	Drawing ShapeDrawing
 }
 
 // PathSegment is a semantic vector command in local point coordinates.

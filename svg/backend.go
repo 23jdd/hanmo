@@ -48,7 +48,14 @@ func Write(w io.Writer, page paint.Page) error {
 			brush := c.Brush
 			fill, stroke := "none", "none"
 			if g := brush.Gradient; g != nil {
-				fmt.Fprintf(&b, "<defs><linearGradient id=\"g%d\" gradientUnits=\"userSpaceOnUse\" x1=\"%s\" y1=\"%s\" x2=\"%s\" y2=\"%s\"><stop offset=\"0\" stop-color=\"%s\" stop-opacity=\"%s\"/><stop offset=\"1\" stop-color=\"%s\" stop-opacity=\"%s\"/></linearGradient></defs>\n", i, number(g.Start.X), number(g.Start.Y), number(g.End.X), number(g.End.Y), colorValue(g.From), number(float64(g.From.A)/255), colorValue(g.To), number(float64(g.To.A)/255))
+				tag := "linearGradient"
+				if g.Radius > 0 {
+					tag = "radialGradient"
+					fmt.Fprintf(&b, "<defs><radialGradient id=\"g%d\" gradientUnits=\"userSpaceOnUse\" cx=\"%s\" cy=\"%s\" r=\"%s\">", i, number(g.Start.X), number(g.Start.Y), number(g.Radius))
+				} else {
+					fmt.Fprintf(&b, "<defs><linearGradient id=\"g%d\" gradientUnits=\"userSpaceOnUse\" x1=\"%s\" y1=\"%s\" x2=\"%s\" y2=\"%s\">", i, number(g.Start.X), number(g.Start.Y), number(g.End.X), number(g.End.Y))
+				}
+				fmt.Fprintf(&b, "<stop offset=\"0\" stop-color=\"%s\" stop-opacity=\"%s\"/><stop offset=\"1\" stop-color=\"%s\" stop-opacity=\"%s\"/></%s></defs>\n", colorValue(g.From), number(float64(g.From.A)/255), colorValue(g.To), number(float64(g.To.A)/255), tag)
 				fill = fmt.Sprintf("url(#g%d)", i)
 				brush.Fill.A = 255
 			} else if brush.Fill.A > 0 {
@@ -57,7 +64,26 @@ func Write(w io.Writer, page paint.Page) error {
 			if brush.Stroke.A > 0 && brush.StrokeWidth > 0 {
 				stroke = colorValue(brush.Stroke)
 			}
-			fmt.Fprintf(&b, "<path d=\"%s\" fill=\"%s\" fill-opacity=\"%s\" fill-rule=\"nonzero\" stroke=\"%s\" stroke-opacity=\"%s\" stroke-width=\"%s\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>\n", pathData(c.Path), fill, number(float64(brush.Fill.A)/255), stroke, number(float64(brush.Stroke.A)/255), number(brush.StrokeWidth))
+			cap, join := brush.LineCap, brush.LineJoin
+			if cap == "" {
+				cap = "round"
+			}
+			if join == "" {
+				join = "round"
+			}
+			extra := ""
+			if len(brush.Dash) > 0 {
+				var a []string
+				for _, v := range brush.Dash {
+					a = append(a, number(v))
+				}
+				extra += " stroke-dasharray=\"" + strings.Join(a, " ") + "\""
+			}
+			if clip := brush.Clip; clip != nil {
+				fmt.Fprintf(&b, "<defs><clipPath id=\"clip%d\" clipPathUnits=\"userSpaceOnUse\"><rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\"/></clipPath></defs>\n", i, number(clip.X), number(clip.Y), number(clip.W), number(clip.H))
+				extra += fmt.Sprintf(" clip-path=\"url(#clip%d)\"", i)
+			}
+			fmt.Fprintf(&b, "<path d=\"%s\" fill=\"%s\" fill-opacity=\"%s\" fill-rule=\"nonzero\" stroke=\"%s\" stroke-opacity=\"%s\" stroke-width=\"%s\" stroke-linejoin=\"%s\" stroke-linecap=\"%s\"%s/>\n", pathData(c.Path), fill, number(float64(brush.Fill.A)/255), stroke, number(float64(brush.Stroke.A)/255), number(brush.StrokeWidth), html.EscapeString(join), html.EscapeString(cap), extra)
 		case paint.ImageCommand:
 			var img bytes.Buffer
 			if err := png.Encode(&img, c.Image); err != nil {

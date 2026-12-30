@@ -74,6 +74,26 @@ Image { src = "logo.svg", width = mm(35), height = mm(25), object_fit = ObjectFi
 
 PDF、EPDF、SVG 支持可点击链接。Image 支持 SVG、WebP 输入、源像素裁剪和五种 `object_fit` 模式（SVG 图片会栅格化）。
 
+## Shapes and charts
+
+```lua
+Shape {
+    type = ShapeType.ROUNDED_RECT,
+    width = mm(40), height = mm(20), border_radius = pt(8),
+    fill = { type = ShapeGradientType.LINEAR, from = Color.BLUE, to = Color.TEAL },
+    stroke = Color.NAVY, stroke_width = pt(1), rotate = 10
+}
+Chart {
+    type = ChartType.BAR, title = "Monthly output",
+    labels = {"Jan", "Feb", "Mar"}, values = {12, 18, 24},
+    show_values = true
+}
+```
+
+Shape 支持矩形、圆角矩形、椭圆、圆、直线、自定义路径、多边形、圆弧、扇形、箭头、星形和环形，以及渐变填充、独立描边、虚线、旋转、缩放和裁剪。Canvas 子节点可以设置 `z_index`。
+
+Chart 支持柱状图、折线图、饼图和环形图，柱状图和折线图支持多系列；标签使用文档字体排版，图形保持矢量输出。参见 [shapes.lua](examples/shapes.lua) 和 [charts.lua](examples/charts.lua)。
+
 ## Page numbers
 
 ```lua
@@ -131,3 +151,4 @@ Heading 默认生成分级书签，使用 `bookmark = false` 禁用，或指定�
 ## License
 
 [MIT](LICENSE)
+~~A~~

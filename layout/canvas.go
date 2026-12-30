@@ -3,6 +3,7 @@ package layout
 import (
 	"fmt"
 	"math"
+	"sort"
 
 	"github.com/23jdd/Hanmo/document"
 	"github.com/23jdd/Hanmo/style"
@@ -19,6 +20,8 @@ func (e *Engine) canvas(children []*document.Styled, width float64, parent style
 		// depend on the eventual auto-grown height without creating a cycle.
 		referenceHeight = innerHeight(parent)
 	}
+	children = append([]*document.Styled(nil), children...)
+	sort.SliceStable(children, func(i, j int) bool { return children[i].Style.ZIndex < children[j].Style.ZIndex })
 	for i, child := range children {
 		s := child.Style.ForBox(width, referenceHeight)
 		if math.IsNaN(s.Left) || math.IsInf(s.Left, 0) || s.Left < 0 || s.Left >= width {

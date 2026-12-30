@@ -38,6 +38,7 @@ type Box struct {
 	Bookmark                *Bookmark
 	Shape                   string
 	Path                    []document.PathSegment
+	Drawing                 *document.ShapeDrawing
 	BorderTop, BorderBottom bool
 }
 type Page struct {
@@ -297,7 +298,15 @@ func (e *Engine) measureIn(n *document.Styled, available, referenceHeight float6
 		if s.HasHeight {
 			sh = math.Max(0, s.Height-s.Padding.Vertical()-2*s.BorderWidth)
 		}
-		bs = []band{{height: sh, boxes: []Box{{Kind: Shape, Rect: Rect{W: sw, H: sh}, Style: s, Shape: v.Type, Path: v.Path}}}}
+		bs = []band{{height: sh, boxes: []Box{{Kind: Shape, Rect: Rect{W: sw, H: sh}, Style: s, Shape: v.Type, Path: v.Path, Drawing: &v.Drawing}}}}
+	case *document.Chart:
+		sh := 180.0
+		if s.HasHeight {
+			sh = innerHeight(s)
+		}
+		var b band
+		b, err = e.chart(v, s, inner, sh)
+		bs = []band{b}
 	case *document.Divider:
 		// Use a filled rectangle rather than a zero-height stroke. This keeps
 		// the rule inside its layout bounds on every vector/raster backend.

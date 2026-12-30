@@ -219,7 +219,51 @@ PageSize = { A4 = "A4", LETTER = "Letter" }
 --- ```lua
 --- Shape { type = ShapeType.ELLIPSE, width = pt(30), height = pt(20), color = Color.BLUE }
 --- ```
-ShapeType = { RECT = "rect", ELLIPSE = "ellipse", LINE = "line", PATH = "path" }
+ShapeType = {
+    RECT = "rect", ROUNDED_RECT = "rounded_rect", ELLIPSE = "ellipse", CIRCLE = "circle",
+    LINE = "line", PATH = "path", POLYGON = "polygon", ARC = "arc", SECTOR = "sector",
+    ARROW = "arrow", STAR = "star", RING = "ring"
+}
+
+--- # ChartType
+--- 原生矢量图表类型：柱状图、折线图、饼图、环形图。
+--- ## Example
+--- ```lua
+--- Chart { type = ChartType.BAR, labels = {"A","B"}, values = {12,18} }
+--- ```
+ChartType = { BAR = "bar", LINE = "line", PIE = "pie", DONUT = "donut" }
+
+--- # LineCap
+--- 描边端点样式：平头、圆头、方头。
+--- ## Example
+--- ```lua
+--- Shape { type = ShapeType.LINE, line_cap = LineCap.SQUARE, stroke_width = pt(3) }
+--- ```
+LineCap = { BUTT = "butt", ROUND = "round", SQUARE = "square" }
+
+--- # LineJoin
+--- 描边连接样式：尖角、圆角、斜角。光栅后端的尖角当前使用斜角近似。
+--- ## Example
+--- ```lua
+--- Shape { type = ShapeType.POLYGON, stroke = Color.NAVY, line_join = LineJoin.ROUND }
+--- ```
+LineJoin = { MITER = "miter", ROUND = "round", BEVEL = "bevel" }
+
+--- # ShapeGradientType
+--- 图形填充渐变类型。
+--- ## Example
+--- ```lua
+--- Shape { fill = { type = ShapeGradientType.RADIAL, from = Color.WHITE, to = Color.BLUE } }
+--- ```
+ShapeGradientType = { LINEAR = "linear", RADIAL = "radial" }
+
+--- # ShapeGradientDirection
+--- 线性渐变方向：水平、垂直、对角。
+--- ## Example
+--- ```lua
+--- Shape { fill = { from = Color.BLUE, to = Color.TEAL, direction = ShapeGradientDirection.DIAGONAL } }
+--- ```
+ShapeGradientDirection = { HORIZONTAL = "horizontal", VERTICAL = "vertical", DIAGONAL = "diagonal" }
 
 --- # PathCommand
 --- 矢量路径命令：MOVE_TO(M)、LINE_TO(L)、QUAD_TO(Q)、CUBIC_TO(C)、CLOSE(Z)。
@@ -269,4 +313,6 @@ return {
     FontVariant = FontVariant, FontKerning = FontKerning, TextDecoration = TextDecoration, DecorationStyle = DecorationStyle,
     GradientDirection = GradientDirection, FontFeature = FontFeature, FontVariation = FontVariation,
     PageSize = PageSize, ShapeType = ShapeType, PathCommand = PathCommand, Color = Color, ObjectFit = ObjectFit,
+    ChartType = ChartType, LineCap = LineCap, LineJoin = LineJoin,
+    ShapeGradientType = ShapeGradientType, ShapeGradientDirection = ShapeGradientDirection,
 }

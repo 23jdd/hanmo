@@ -48,6 +48,12 @@ func Render(page paint.Page, dpi float64) (image.Image, error) {
 		if len(c.Path.Segments) == 0 {
 			continue
 		}
+		if clip := c.Brush.Clip; clip != nil {
+			dc.Push()
+			dc.ClearPath()
+			dc.DrawRectangle(clip.X, clip.Y, clip.W, clip.H)
+			dc.Clip()
+		}
 		dc.ClearPath()
 		for _, s := range c.Path.Segments {
 			a, b, d := s.Points[0], s.Points[1], s.Points[2]
@@ -65,7 +71,12 @@ func Render(page paint.Page, dpi float64) (image.Image, error) {
 			}
 		}
 		if g := c.Brush.Gradient; g != nil {
-			gradient := raster.NewLinearGradient(g.Start.X*scale, g.Start.Y*scale, g.End.X*scale, g.End.Y*scale)
+			var gradient raster.Gradient
+			if g.Radius > 0 {
+				gradient = raster.NewRadialGradient(g.Start.X*scale, g.Start.Y*scale, 0, g.Start.X*scale, g.Start.Y*scale, g.Radius*scale)
+			} else {
+				gradient = raster.NewLinearGradient(g.Start.X*scale, g.Start.Y*scale, g.End.X*scale, g.End.Y*scale)
+			}
 			gradient.AddColorStop(0, g.From)
 			gradient.AddColorStop(1, g.To)
 			dc.SetFillStyle(gradient)
@@ -77,7 +88,31 @@ func Render(page paint.Page, dpi float64) (image.Image, error) {
 		if c.Brush.Stroke.A > 0 && c.Brush.StrokeWidth > 0 {
 			dc.SetColor(c.Brush.Stroke)
 			dc.SetLineWidth(c.Brush.StrokeWidth * scale)
+			switch c.Brush.LineCap {
+			case "butt":
+				dc.SetLineCapButt()
+			case "square":
+				dc.SetLineCapSquare()
+			default:
+				dc.SetLineCapRound()
+			}
+			switch c.Brush.LineJoin {
+			case "bevel", "miter":
+				dc.SetLineJoinBevel()
+			default:
+				dc.SetLineJoinRound()
+			}
+			dash := make([]float64, len(c.Brush.Dash))
+			for i, v := range c.Brush.Dash {
+				dash[i] = v * scale
+			}
+			dc.SetDash(dash...)
 			dc.Stroke()
+		}
+		if c.Brush.Clip != nil {
+			dc.Pop()
+			// gg.Pop intentionally preserves the current mask.
+			dc.ResetClip()
 		}
 	}
 	return dc.Image(), nil

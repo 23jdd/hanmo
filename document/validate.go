@@ -85,8 +85,13 @@ func validate(node Node, path string, ancestors map[uintptr]bool, inLink bool) e
 			}
 		}
 	case *Shape:
-		if n.Type != "" && n.Type != "rect" && n.Type != "ellipse" && n.Type != "line" && n.Type != "path" {
+		switch n.Type {
+		case "", "rect", "rounded_rect", "ellipse", "circle", "line", "path", "polygon", "arc", "sector", "arrow", "star", "ring":
+		default:
 			return fmt.Errorf("%s: unsupported shape %q", path, n.Type)
+		}
+		if err := n.Drawing.Validate(); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
 		}
 		if n.Type == "path" {
 			if len(n.Path) == 0 || n.Path[0].Op != "M" {
@@ -104,6 +109,10 @@ func validate(node Node, path string, ancestors map[uintptr]bool, inLink bool) e
 					}
 				}
 			}
+		}
+	case *Chart:
+		if err := n.Validate(); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
 		}
 	case *Grid:
 		if n.Columns < 1 || n.Columns > 100 {
@@ -162,7 +171,7 @@ func allows(parent, child Kind) bool {
 		fallthrough
 	case KindRow, KindGrid, KindCanvas, KindTableCell, KindHeader, KindFooter:
 		switch child {
-		case KindBlock, KindParagraph, KindHeading, KindImage, KindRow, KindColumn, KindShape, KindDivider, KindTable, KindGrid, KindCanvas:
+		case KindBlock, KindParagraph, KindHeading, KindImage, KindRow, KindColumn, KindShape, KindChart, KindDivider, KindTable, KindGrid, KindCanvas:
 			return true
 		}
 	case KindTable:

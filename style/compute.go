@@ -14,6 +14,7 @@ func (e Edges) Vertical() float64   { return e.Top + e.Bottom }
 
 // Computed values use document points, with dimensions separate from auto.
 type Computed struct {
+	ZIndex                                       int
 	ObjectFit                                    string
 	FontFamily, FontWeight, FontStyle, TextAlign string
 	FontSize, LineHeight                         float64
@@ -58,6 +59,8 @@ func Resolve(parent Computed, defaults, specified Style) (Computed, error) {
 }
 
 func apply(c *Computed, s Style) error {
+	// z_index is not inherited. Only the stable order of Canvas children uses it.
+	c.ZIndex = s.ZIndex
 	if s.ObjectFit != "" {
 		switch s.ObjectFit {
 		case "fill", "contain", "cover", "none", "scale-down":

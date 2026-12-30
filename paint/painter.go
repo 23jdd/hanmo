@@ -50,36 +50,9 @@ func (p *Painter) Build(result layout.Result) (DisplayList, error) {
 					r.DrawPath(path, Brush{Stroke: s.WithOpacity(s.BorderColor), StrokeWidth: s.BorderWidth})
 				}
 			case layout.Shape:
-				var path Path
-				b := Brush{Fill: s.WithOpacity(s.Color)}
-				switch box.Shape {
-				case "ellipse":
-					path = Ellipse(rect)
-				case "path":
-					for _, seg := range box.Path {
-						a := seg.Args
-						switch seg.Op {
-						case "M":
-							path.Move(rect.X+a[0], rect.Y+a[1])
-						case "L":
-							path.Line(rect.X+a[0], rect.Y+a[1])
-						case "Q":
-							path.Quad(rect.X+a[0], rect.Y+a[1], rect.X+a[2], rect.Y+a[3])
-						case "C":
-							path.Cubic(rect.X+a[0], rect.Y+a[1], rect.X+a[2], rect.Y+a[3], rect.X+a[4], rect.Y+a[5])
-						case "Z":
-							path.Close()
-						}
-					}
-				case "line":
-					path.Move(rect.X, rect.Y)
-					path.Line(rect.X+rect.W, rect.Y+rect.H)
-					b = Brush{Stroke: s.WithOpacity(s.Color), StrokeWidth: 1}
-					if s.BorderWidth > 0 {
-						b.StrokeWidth = s.BorderWidth
-					}
-				default:
-					path = Rectangle(rect)
+				path, b, err := shapePath(box)
+				if err != nil {
+					return list, err
 				}
 				r.DrawPath(path, b)
 			case layout.Image:

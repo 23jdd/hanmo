@@ -18,7 +18,7 @@ func (r *Runtime) registerDocumentAPI() {
 		document.KindDocument, document.KindBlock, document.KindParagraph,
 		document.KindText, document.KindSpan, document.KindImage, document.KindLink,
 		document.KindHeading, document.KindLineBreak, document.KindPageNumber, document.KindPageCount,
-		document.KindRow, document.KindColumn, document.KindPageBreak, document.KindShape, document.KindDivider,
+		document.KindRow, document.KindColumn, document.KindPageBreak, document.KindShape, document.KindChart, document.KindDivider,
 		document.KindTable, document.KindTableRow, document.KindTableCell, document.KindGrid,
 		document.KindCanvas, document.KindHeader, document.KindFooter,
 		document.KindIns, document.KindDel, document.KindEm, document.KindStrong, document.KindMark, document.KindSub, document.KindSup, document.KindCode,
@@ -161,6 +161,9 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	rowSpan, colSpan := 1, 1
 	shapeType := "rect"
 	var shapePath []document.PathSegment
+	var drawing document.ShapeDrawing
+	chart := document.Chart{Type: "bar"}
+	var chartValues []float64
 	var thickness style.Length
 	var parseErr error
 	children := make(map[int]document.Node)
@@ -240,6 +243,10 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 				shapeType, parseErr = stringValue(value, name)
 			case kind == document.KindShape && name == "path":
 				shapePath, parseErr = parsePath(value)
+			case kind == document.KindShape && drawingProperty(name):
+				parseErr = setDrawing(&drawing, name, value)
+			case kind == document.KindChart && chartProperty(name):
+				parseErr = setChart(&chart, &chartValues, name, value)
 			case kind == document.KindDivider && name == "thickness":
 				thickness, parseErr = lengthValue(value)
 			default:
@@ -318,7 +325,16 @@ func parseElement(kind document.Kind, table *lua.LTable) (document.Node, error) 
 	case document.KindDivider:
 		return &document.Divider{Base: base, Thickness: thickness}, nil
 	case document.KindShape:
-		return &document.Shape{Base: base, Type: shapeType, Path: shapePath}, nil
+		return &document.Shape{Base: base, Type: shapeType, Path: shapePath, Drawing: drawing}, nil
+	case document.KindChart:
+		chart.Base = base
+		if chartValues != nil {
+			if len(chart.Series) > 0 {
+				return nil, fmt.Errorf("Chart values and series are mutually exclusive")
+			}
+			chart.Series = []document.ChartSeries{{Values: chartValues}}
+		}
+		return &chart, nil
 	default:
 		return nil, fmt.Errorf("unknown element %q", kind)
 	}
@@ -418,6 +434,14 @@ func insetsValue(value lua.LValue) (style.Insets, error) {
 }
 
 func setStyle(s *style.Style, name string, value lua.LValue) error {
+	if name == "z_index" {
+		n, ok := value.(lua.LNumber)
+		if !ok || math.Trunc(float64(n)) != float64(n) || n < -1000000 || n > 1000000 {
+			return fmt.Errorf("z_index must be an integer in -1000000..1000000")
+		}
+		s.ZIndex = int(n)
+		return nil
+	}
 	var err error
 	switch name {
 	case "font_family":
